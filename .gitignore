@@ -37,3 +37,7 @@ yarn-error.log*
 .DS_Store
 *.pem
 .env*.local
+
+# Per-environment settings (secrets)
+.env.*
+!.env.example
