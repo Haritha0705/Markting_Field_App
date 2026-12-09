@@ -11,3 +11,10 @@ dist
 **/.turbo
 .idea
 apps/server/uploads
+.next-*
+**/.next-*
+apps/client/.next
+apps/client/.next-build
+apps/client/.next-qa
+apps/server/dist
+*.tsbuildinfo
