@@ -8,7 +8,6 @@ import {
   IsNotEmpty,
   IsUUID,
   Matches,
-  ValidateIf,
 } from 'class-validator';
 import { InvestorType, Nationality } from '../enums/client.enums';
 
@@ -28,6 +27,14 @@ export class CreateApplicationDto {
   @IsString()
   @Matches(/^\+?[0-9 ]{9,15}$/, { message: 'Enter a valid mobile number' })
   mobileNumber: string;
+
+  @IsString()
+  @IsOptional()
+  officerName?: string;
+
+  @IsString()
+  @IsOptional()
+  regionalManagerName?: string;
 
   @IsString()
   @IsOptional()
@@ -61,10 +68,9 @@ export class CreateApplicationDto {
   @IsOptional()
   postalSameAsResidential?: boolean;
 
-  @ValidateIf((o) => !!o.emailAddress)
+  // Required: the verification code is sent to this address
   @IsEmail({}, { message: 'Enter a valid email address' })
-  @IsOptional()
-  emailAddress?: string;
+  emailAddress: string;
 
   @IsString()
   @IsOptional()

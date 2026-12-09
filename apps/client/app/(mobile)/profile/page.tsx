@@ -9,10 +9,21 @@ import { errorMessage, useToast } from '@/lib/toast';
 import { MAX_UPLOAD_BYTES, shrinkImage } from '@/lib/image';
 import type { ApplicationStats } from '@/lib/types';
 import type { SessionUser } from '@/lib/types';
-import { ErrorBox, InfoRow } from '@/components/ui';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Collapse from '@mui/material/Collapse';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemButton from '@mui/material/ListItemButton';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
+import { ErrorBox, Field, IconTile, InfoRow, MobileHeader, PasswordField, UserAvatar } from '@/components/ui';
 import {
   LockIcon, HelpIcon, InfoIcon, LogoutIcon, MoonIcon, EditIcon, UserIcon,
-  PhoneIcon, CalendarIcon, CameraIcon,
+  PhoneIcon, CalendarIcon, CameraIcon, ChevronRightIcon,
 } from '@/components/icons';
 
 
@@ -72,8 +83,10 @@ export default function ProfilePage() {
 
   const saveProfile = async () => {
     if (!token) return;
+    setProfileError('');
     if (!firstName.trim() || !lastName.trim()) { setProfileError('First and last name are required'); return; }
     if (phone.trim() && !/^\+?[0-9 ]{7,20}$/.test(phone.trim())) { setProfileError('Enter a valid phone number'); return; }
+    if (dob && dob > new Date().toISOString().slice(0, 10)) { setProfileError('Date of birth cannot be in the future'); return; }
     setSavingProfile(true);
     setProfileError('');
     try {
@@ -153,99 +166,80 @@ export default function ProfilePage() {
     { key: 'about' as Panel, icon: InfoIcon, label: 'About', color: 'var(--ink-soft)', bg: 'rgba(255,255,255,.08)' },
   ];
 
+  const rowSx = { gap: 1.625, px: '15px', py: '13px', borderBottom: '1px solid var(--line)', '&:last-child': { borderBottom: 0 } };
+
   return (
     <>
-      <div style={{ padding: '14px 20px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <h1 style={{ fontSize: 18, fontWeight: 800 }}>Profile</h1>
-        <button className="icon-btn" onClick={startEdit} aria-label="Edit profile"><EditIcon size={16} /></button>
-      </div>
+      <MobileHeader title="Profile">
+        {!editing && <IconButton onClick={startEdit} aria-label="Edit profile"><EditIcon size={16} /></IconButton>}
+      </MobileHeader>
 
       {/* Avatar & Name */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 20px 8px' }}>
-        <div style={{ position: 'relative' }}>
-          <div className="avatar" style={{ width: 80, height: 80, fontSize: 26, overflow: 'hidden' }}>
-            {user?.imgUrl
-              ? <img src={imageUrl(user.imgUrl, 'c_fill,g_face,w_200,h_200')} alt="Profile photo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : initials}
-          </div>
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', p: '20px 20px 8px' }}>
+        <Box sx={{ position: 'relative' }}>
+          <UserAvatar size={80} src={user?.imgUrl ? imageUrl(user.imgUrl, 'c_fill,g_face,w_200,h_200') : undefined} alt="Profile photo" sx={{ fontSize: 26 }}>
+            {initials}
+          </UserAvatar>
           {editing && (
-            <button className="icon-btn" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change photo"
-              style={{ position: 'absolute', right: -4, bottom: -4, width: 32, height: 32, background: 'var(--acc)', color: 'var(--on)' }}>
-              {photoBusy ? <span className="spinner" style={{ width: 14, height: 14 }} /> : <CameraIcon size={15} />}
-            </button>
+            <IconButton onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change photo"
+              sx={{ position: 'absolute', right: -4, bottom: -4, width: 34, height: 34, background: 'var(--acc)', color: 'var(--on)', '&:hover': { background: 'var(--acc)' } }}>
+              {photoBusy ? <CircularProgress size={14} thickness={5} sx={{ color: 'var(--on)' }} /> : <CameraIcon size={15} />}
+            </IconButton>
           )}
-        </div>
+        </Box>
         <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onPhotoChosen} />
         {editing && user?.imgUrl && (
-          <button type="button" onClick={removePhoto} disabled={photoBusy}
-            style={{ marginTop: 10, color: 'var(--red-600)', background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 12, fontWeight: 700, padding: 0 }}>
+          <Button variant="text" color="error" onClick={removePhoto} disabled={photoBusy} sx={{ mt: 1.25 }}>
             Remove photo
-          </button>
+          </Button>
         )}
         {!editing && (
           <>
-            <div style={{ fontSize: 18, fontWeight: 800, marginTop: 12 }}>{user?.firstName} {user?.lastName}</div>
-            <div style={{ fontSize: 12, color: 'var(--green-700)', fontWeight: 700, marginTop: 2 }}>Marketing Officer</div>
-            <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 4 }}>{user?.email}</div>
-            <button className="btn-outline" style={{ marginTop: 14, width: 'auto', padding: '9px 18px' }} onClick={startEdit}>
-              <EditIcon size={15} /> Edit Profile
-            </button>
+            <Box sx={{ fontSize: 18, fontWeight: 800, mt: 1.5, textAlign: 'center', overflowWrap: 'anywhere' }}>{user?.firstName} {user?.lastName}</Box>
+            <Box sx={{ fontSize: 12, color: 'var(--green-700)', fontWeight: 700, mt: 0.25 }}>Marketing Officer</Box>
+            <Box sx={{ fontSize: 12, color: 'var(--ink-soft)', mt: 0.5, overflowWrap: 'anywhere' }}>{user?.email}</Box>
+            <Button variant="outlined" size="small" sx={{ mt: 1.75, px: 2.25 }} onClick={startEdit} startIcon={<EditIcon size={15} />}>
+              Edit Profile
+            </Button>
           </>
         )}
-      </div>
+      </Box>
 
       {editing ? (
         /* Edit Profile form */
-        <div style={{ padding: '8px 20px 0', display: 'flex', flexDirection: 'column', gap: 13 }}>
+        <Stack component="form" noValidate sx={{ p: '8px 20px 0', gap: 1.625 }} onSubmit={(e: React.FormEvent) => { e.preventDefault(); saveProfile(); }}>
           <ErrorBox>{profileError}</ErrorBox>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <label className="field-label" htmlFor="pf-first">First Name *</label>
-              <div className="field-input"><UserIcon /><input id="pf-first" placeholder="First name" value={firstName} onChange={e => setFirstName(e.target.value)} /></div>
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <label className="field-label" htmlFor="pf-last">Last Name *</label>
-              <div className="field-input"><input id="pf-last" placeholder="Last name" value={lastName} onChange={e => setLastName(e.target.value)} /></div>
-            </div>
+          <div className="field-pair" style={{ gap: 10 }}>
+            <Field id="pf-first" label="First Name" required icon={<UserIcon />} placeholder="First name" autoComplete="given-name" value={firstName} onChange={e => setFirstName(e.target.value)} />
+            <Field id="pf-last" label="Last Name" required placeholder="Last name" autoComplete="family-name" value={lastName} onChange={e => setLastName(e.target.value)} />
           </div>
-          <div>
-            <label className="field-label" htmlFor="pf-phone">Mobile Number</label>
-            <div className="field-input"><PhoneIcon /><input id="pf-phone" type="tel" autoComplete="tel" placeholder="+94 7X XXX XXXX" value={phone} onChange={e => setPhone(e.target.value)} /></div>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="pf-dob">Date of Birth</label>
-            <div className="field-input"><CalendarIcon /><input id="pf-dob" type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={e => setDob(e.target.value)} /></div>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="pf-bio">Bio</label>
-            <div className="field-input"><textarea id="pf-bio" rows={3} maxLength={300} placeholder="A few words about you" value={bio} onChange={e => setBio(e.target.value)} style={{ resize: 'vertical' }} /></div>
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Email: {user?.email} · contact Head Office to change it</div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button className="btn-outline" style={{ flex: 0.5 }} onClick={() => setEditing(false)} disabled={savingProfile}>Cancel</button>
-            <button className="btn-primary" style={{ flex: 1 }} onClick={saveProfile} disabled={savingProfile || photoBusy}>
-              {savingProfile ? <span className="spinner" /> : 'Save Changes'}
-            </button>
-          </div>
-        </div>
+          <Field id="pf-phone" label="Mobile Number" icon={<PhoneIcon />} type="tel" autoComplete="tel" placeholder="+94 7X XXX XXXX" value={phone} onChange={e => setPhone(e.target.value)} />
+          <Field id="pf-dob" label="Date of Birth" icon={<CalendarIcon />} type="date" htmlInput={{ max: new Date().toISOString().slice(0, 10) }} value={dob} onChange={e => setDob(e.target.value)} />
+          <Field id="pf-bio" label="Bio" multiline minRows={3} htmlInput={{ maxLength: 300 }} placeholder="A few words about you" value={bio} onChange={e => setBio(e.target.value)} helperText={`${bio.length}/300`} />
+          <Box sx={{ fontSize: 12, color: 'var(--ink-soft)', overflowWrap: 'anywhere' }}>Email: {user?.email} · contact Head Office to change it</Box>
+          <Box sx={{ display: 'flex', gap: 1.25 }}>
+            <Button variant="outlined" sx={{ flex: 0.5 }} onClick={() => setEditing(false)} disabled={savingProfile}>Cancel</Button>
+            <Button variant="contained" type="submit" sx={{ flex: 1 }} loading={savingProfile} disabled={photoBusy}>Save Changes</Button>
+          </Box>
+        </Stack>
       ) : (user?.phone || user?.dob || user?.bio) && (
         /* Personal details */
-        <div style={{ padding: '0 20px', marginTop: 12 }}>
-          <div className="menu-card" style={{ padding: '2px 15px' }}>
+        <Box sx={{ px: 2.5, mt: 1.5 }}>
+          <Paper variant="glass" sx={{ p: '2px 15px', boxShadow: 'none', '& > div:last-of-type': { borderBottom: 0 } }}>
             {user?.phone && <InfoRow label="Mobile" value={user.phone} />}
             {user?.dob && <InfoRow label="Date of Birth" value={formatDate(user.dob)} />}
             {user?.bio && <InfoRow label="Bio" value={user.bio} />}
-          </div>
-        </div>
+          </Paper>
+        </Box>
       )}
 
       {/* Stats */}
-      <div style={{ padding: '0 20px', marginTop: 16 }}>
-        <div className="pf-stats">
+      <Box sx={{ px: 2.5, mt: 2 }}>
+        <Paper variant="glassMd" className="pf-stats">
           {[
             { val: stats?.total ?? '–', label: 'Clients' },
             { val: stats?.verified ?? '–', label: 'Verified' },
-            { val: stats ? stats.pending + stats.drafts : '–', label: 'Pending' },
+            { val: stats?.pending ?? '–', label: 'Pending' },
             { val: stats?.rejected ?? '–', label: 'Postponed' },
           ].map((s) => (
             <div key={s.label}>
@@ -253,69 +247,69 @@ export default function ProfilePage() {
               <div style={{ fontSize: 10.5, color: 'var(--ink-soft)', fontWeight: 700, marginTop: 2 }}>{s.label}</div>
             </div>
           ))}
-        </div>
+        </Paper>
         {stats && (
-          <div style={{ fontSize: 12, color: 'var(--ink-soft)', textAlign: 'center', marginTop: 10 }}>
+          <Box sx={{ fontSize: 12, color: 'var(--ink-soft)', textAlign: 'center', mt: 1.25 }}>
             Verified investments: <strong style={{ color: 'var(--ink)' }}>{money(stats.totalInvestment)}</strong>
-          </div>
+          </Box>
         )}
-      </div>
+      </Box>
 
       {/* Menu */}
-      <div style={{ padding: '16px 20px 0' }}>
-        <div className="menu-card">
-          <div className="menu-row" role="switch" aria-checked={theme === 'dark'} tabIndex={0} style={{ cursor: 'pointer' }}
-            onClick={toggle} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}>
-            <div style={{ width: 32, height: 32, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(110,160,255,.16)', color: '#8DB8FF' }}>
-              <MoonIcon size={16} />
-            </div>
-            <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>Dark Mode</span>
-            <span style={{ fontSize: 12, fontWeight: 700, color: theme === 'dark' ? 'var(--green-700)' : 'var(--ink-faint)' }}>{theme === 'dark' ? 'On' : 'Off'}</span>
-          </div>
-          {menu.map((item) => (
-            <div key={item.label}>
-              <div className="menu-row" role="button" tabIndex={0} style={{ cursor: 'pointer' }}
-                onClick={() => setPanel(panel === item.key ? null : item.key)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPanel(panel === item.key ? null : item.key); } }}>
-                <div style={{ width: 32, height: 32, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: item.bg, color: item.color }}>
-                  <item.icon size={16} />
-                </div>
-                <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>{item.label}</span>
-                <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="var(--ink-faint)" strokeWidth="1.8" strokeLinecap="round" style={{ transform: panel === item.key ? 'rotate(90deg)' : undefined, transition: 'transform .2s ease' }}><polyline points="1 1 6 6 1 11"/></svg>
-              </div>
-              {panel === 'password' && item.key === 'password' && (
-                <div style={{ padding: '4px 4px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <ErrorBox>{pwError}</ErrorBox>
-                  <div className="field-input"><LockIcon /><input type="password" autoComplete="current-password" placeholder="Current password" value={currentPw} onChange={e => setCurrentPw(e.target.value)} /></div>
-                  <div className="field-input"><LockIcon /><input type="password" autoComplete="new-password" placeholder="New password (min 8 characters)" value={newPw} onChange={e => setNewPw(e.target.value)} /></div>
-                  <div className="field-input"><LockIcon /><input type="password" autoComplete="new-password" placeholder="Confirm new password" value={confirmPw} onChange={e => setConfirmPw(e.target.value)} /></div>
-                  <button className="btn-primary" onClick={savePassword} disabled={savingPw || !currentPw || !newPw}>
-                    {savingPw ? <span className="spinner" /> : 'Update Password'}
-                  </button>
-                </div>
-              )}
-              {panel === 'help' && item.key === 'help' && (
-                <div style={{ padding: '4px 8px 14px', fontSize: 12.5, color: 'var(--ink-soft)', lineHeight: 1.6 }}>
-                  Tap <strong>+</strong> to onboard a client. Drafts are saved after every step, so you can continue later from the client&apos;s profile. For account or password problems contact your Head Office administrator.
-                </div>
-              )}
-              {panel === 'about' && item.key === 'about' && (
-                <div style={{ padding: '4px 8px 14px', fontSize: 12.5, color: 'var(--ink-soft)', lineHeight: 1.6 }}>
-                  PGG Marketing Field App · Version 1.0.0<br />Prestige Glamour Group — Client Onboarding &amp; Investor Communication
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+      <Box sx={{ p: '16px 20px 0' }}>
+        <Paper variant="glass" sx={{ overflow: 'hidden', boxShadow: 'none' }}>
+          <List disablePadding>
+            <ListItem sx={rowSx} secondaryAction={null}>
+              <IconTile size={32} bg="rgba(110,160,255,.16)" color="#8DB8FF"><MoonIcon size={16} /></IconTile>
+              <Box component="label" htmlFor="pf-dark" sx={{ flex: 1, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Dark Mode</Box>
+              <Switch id="pf-dark" checked={theme === 'dark'} onChange={toggle} />
+            </ListItem>
+            {menu.map((item) => (
+              <Box key={item.label} component="li" sx={{ listStyle: 'none', borderBottom: '1px solid var(--line)', '&:last-child': { borderBottom: 0 } }}>
+                <ListItemButton
+                  sx={{ ...rowSx, borderBottom: 0 }}
+                  aria-expanded={panel === item.key}
+                  onClick={() => setPanel(panel === item.key ? null : item.key)}
+                >
+                  <IconTile size={32} bg={item.bg} color={item.color}><item.icon size={16} /></IconTile>
+                  <Box component="span" sx={{ flex: 1, fontSize: 14, fontWeight: 700 }}>{item.label}</Box>
+                  <Box component="span" sx={{ display: 'flex', color: 'var(--ink-faint)', transform: panel === item.key ? 'rotate(90deg)' : undefined, transition: 'transform .2s ease' }}>
+                    <ChevronRightIcon size={15} />
+                  </Box>
+                </ListItemButton>
+                <Collapse in={panel === item.key} unmountOnExit>
+                  {item.key === 'password' && (
+                    <Stack component="form" sx={{ p: '4px 15px 14px', gap: 1.25 }} onSubmit={(e: React.FormEvent) => { e.preventDefault(); savePassword(); }}>
+                      <ErrorBox>{pwError}</ErrorBox>
+                      <PasswordField icon={<LockIcon />} autoComplete="current-password" placeholder="Current password" htmlInput={{ 'aria-label': 'Current password' }} value={currentPw} onChange={e => setCurrentPw(e.target.value)} />
+                      <PasswordField icon={<LockIcon />} autoComplete="new-password" placeholder="New password (min 8 characters)" htmlInput={{ 'aria-label': 'New password' }} value={newPw} onChange={e => setNewPw(e.target.value)} />
+                      <PasswordField icon={<LockIcon />} autoComplete="new-password" placeholder="Confirm new password" htmlInput={{ 'aria-label': 'Confirm new password' }} value={confirmPw} onChange={e => setConfirmPw(e.target.value)} />
+                      <Button variant="contained" type="submit" fullWidth loading={savingPw} disabled={!currentPw || !newPw}>Update Password</Button>
+                    </Stack>
+                  )}
+                  {item.key === 'help' && (
+                    <Box sx={{ p: '4px 15px 14px', fontSize: 12.5, color: 'var(--ink-soft)', lineHeight: 1.6 }}>
+                      Tap <strong>+</strong> to onboard a client. Drafts are saved after every step, so you can continue later from the client&apos;s profile. For account or password problems contact your Head Office administrator.
+                    </Box>
+                  )}
+                  {item.key === 'about' && (
+                    <Box sx={{ p: '4px 15px 14px', fontSize: 12.5, color: 'var(--ink-soft)', lineHeight: 1.6 }}>
+                      PGG Marketing Field App · Version 1.0.0<br />Prestige Glamour Group — Client Onboarding &amp; Investor Communication
+                    </Box>
+                  )}
+                </Collapse>
+              </Box>
+            ))}
+          </List>
+        </Paper>
+      </Box>
 
       {/* Logout */}
-      <div style={{ padding: '20px 20px' }}>
-        <button className="btn-outline" style={{ color: 'var(--red-600)' }} onClick={handleLogout}>
-          <LogoutIcon size={17} />
+      <Box sx={{ p: 2.5 }}>
+        <Button variant="outlined" color="error" fullWidth onClick={handleLogout} startIcon={<LogoutIcon size={17} />}>
           Log Out
-        </button>
-      </div>
+        </Button>
+      </Box>
     </>
   );
 }

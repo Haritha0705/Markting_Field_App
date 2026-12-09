@@ -26,7 +26,7 @@ import { UpdateBankingDto } from '../dto/update-banking.dto';
 import { UpdateNomineesDto } from '../dto/update-nominees.dto';
 import { UpdateDocumentsDto } from '../dto/update-documents.dto';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
-import { VerifyOtpDto } from '../dto/verify-otp.dto';
+import { VerifyEmailCodeDto } from '../dto/verify-email-code.dto';
 import { RejectApplicationDto } from '../dto/reject-application.dto';
 import { UploadDocumentDto } from '../dto/upload-document.dto';
 import { DocumentType } from '../enums/client.enums';
@@ -233,21 +233,21 @@ export class ApplicationController {
   }
 
   @Roles(Role.AGENT)
-  @Post(':id/otp/send')
+  @Post(':id/email-code/send')
   @HttpCode(HttpStatus.OK)
-  sendOtp(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
-    return this.applicationService.sendOtp(id, req.user);
+  sendEmailCode(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
+    return this.applicationService.sendEmailCode(id, req.user);
   }
 
   @Roles(Role.AGENT)
-  @Post(':id/otp/verify')
+  @Post(':id/email-code/verify')
   @HttpCode(HttpStatus.OK)
-  verifyOtp(
+  verifyEmailCode(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: VerifyOtpDto,
+    @Body() dto: VerifyEmailCodeDto,
     @Req() req: any,
   ) {
-    return this.applicationService.verifyOtp(id, dto.code, req.user);
+    return this.applicationService.verifyEmailCode(id, dto.code, req.user);
   }
 
   @Roles(Role.AGENT)

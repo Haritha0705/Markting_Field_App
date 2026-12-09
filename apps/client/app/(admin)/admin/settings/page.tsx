@@ -5,7 +5,14 @@ import { authApi, healthApi, imageUrl } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
 import { errorMessage, useToast } from '@/lib/toast';
 import { MAX_UPLOAD_BYTES, shrinkImage } from '@/lib/image';
-import { ErrorBox } from '@/components/ui';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
+import { Badge, ErrorBox, Field, PageHeader, PasswordField, UserAvatar } from '@/components/ui';
 import type { SessionUser } from '@/lib/types';
 import { MoonIcon, ShieldIcon, SettingsIcon, LockIcon, UserIcon, PhoneIcon, CalendarIcon, CameraIcon } from '@/components/icons';
 
@@ -134,112 +141,89 @@ export default function AdminSettingsPage() {
   };
 
   const statusBadge = (ok: boolean | undefined, okText: string, badText: string) =>
-    health === null ? <span className="badge badge-pending">Checking…</span>
-      : ok ? <span className="badge badge-verified">{okText}</span>
-        : <span className="badge badge-rejected">{badText}</span>;
+    health === null ? <Badge tone="pending">Checking…</Badge>
+      : ok ? <Badge tone="verified">{okText}</Badge>
+        : <Badge tone="rejected">{badText}</Badge>;
+
+  const cardTitle = (icon: React.ReactNode, title: string) => (
+    <Box component="h2" sx={{ fontSize: 15, fontWeight: 800, mb: 2, display: 'flex', alignItems: 'center', gap: 1, '& svg': { color: 'var(--green-700)' } }}>
+      {icon} {title}
+    </Box>
+  );
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800 }}>Settings</h1>
-        <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 4 }}>Manage your account and system preferences</p>
-      </div>
+      <PageHeader title="Settings" subtitle="Manage your account and system preferences" />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: 20, alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: 2.5, alignItems: 'start' }}>
         {/* Account */}
-        <div className="glass-card" style={{ padding: 22 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 800, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <UserIcon size={17} /> Account
-          </h3>
+        <Paper variant="glass" component="form" sx={{ p: { xs: 2, md: 2.75 }, minWidth: 0 }} onSubmit={(e: React.FormEvent) => { e.preventDefault(); saveProfile(); }}>
+          {cardTitle(<UserIcon size={17} />, 'Account')}
           <ErrorBox>{profileError}</ErrorBox>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-            <div style={{ position: 'relative' }}>
-              <div className="avatar" style={{ width: 56, height: 56, fontSize: 18, overflow: 'hidden' }}>
-                {user?.imgUrl
-                  ? <img src={imageUrl(user.imgUrl, 'c_fill,g_face,w_200,h_200')} alt="Profile photo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : (user?.firstName?.[0] || 'A') + (user?.lastName?.[0] || '')}
-              </div>
-              <button className="icon-btn" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change photo"
-                style={{ position: 'absolute', right: -6, bottom: -6, width: 28, height: 28, background: 'var(--acc)', color: 'var(--on)' }}>
-                {photoBusy ? <span className="spinner" style={{ width: 12, height: 12 }} /> : <CameraIcon size={13} />}
-              </button>
-            </div>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75, mb: 1.75 }}>
+            <Box sx={{ position: 'relative' }}>
+              <UserAvatar size={56} src={user?.imgUrl ? imageUrl(user.imgUrl, 'c_fill,g_face,w_200,h_200') : undefined} alt="Profile photo" sx={{ fontSize: 18 }}>
+                {(user?.firstName?.[0] || 'A') + (user?.lastName?.[0] || '')}
+              </UserAvatar>
+              <IconButton size="small" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change photo"
+                sx={{ position: 'absolute', right: -6, bottom: -6, width: 30, height: 30, background: 'var(--acc)', color: 'var(--on)', '&:hover': { background: 'var(--acc)' } }}>
+                {photoBusy ? <CircularProgress size={12} thickness={5} sx={{ color: 'var(--on)' }} /> : <CameraIcon size={13} />}
+              </IconButton>
+            </Box>
             <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onPhotoChosen} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.email}</div>
+            <Box sx={{ minWidth: 0 }}>
+              <Box sx={{ fontSize: 12.5, color: 'var(--ink-soft)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.email}</Box>
               {user?.imgUrl && (
-                <button type="button" onClick={removePhoto} disabled={photoBusy}
-                  style={{ marginTop: 4, color: 'var(--red-600)', background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 12, fontWeight: 700, padding: 0 }}>
-                  Remove photo
-                </button>
+                <Button variant="text" color="error" size="small" onClick={removePhoto} disabled={photoBusy} sx={{ ml: -0.75 }}>Remove photo</Button>
               )}
+            </Box>
+          </Box>
+          <Stack sx={{ gap: 1.25 }}>
+            <div className="field-pair" style={{ gap: 10 }}>
+              <Field label="First name" required icon={<UserIcon />} autoComplete="given-name" value={firstName} onChange={e => setFirstName(e.target.value)} />
+              <Field label="Last name" required autoComplete="family-name" value={lastName} onChange={e => setLastName(e.target.value)} />
             </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <div className="field-input" style={{ flex: 1, minWidth: 0 }}><UserIcon /><input aria-label="First name" placeholder="First name" value={firstName} onChange={e => setFirstName(e.target.value)} /></div>
-              <div className="field-input" style={{ flex: 1, minWidth: 0 }}><input aria-label="Last name" placeholder="Last name" value={lastName} onChange={e => setLastName(e.target.value)} /></div>
-            </div>
-            <div className="field-input"><PhoneIcon /><input type="tel" autoComplete="tel" aria-label="Mobile number" placeholder="Mobile number" value={phone} onChange={e => setPhone(e.target.value)} /></div>
-            <div className="field-input"><CalendarIcon /><input type="date" aria-label="Date of birth" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={e => setDob(e.target.value)} /></div>
-            <div className="field-input"><textarea aria-label="Bio" rows={3} maxLength={300} placeholder="A few words about you" value={bio} onChange={e => setBio(e.target.value)} style={{ resize: 'vertical' }} /></div>
-          </div>
-          <button className="btn-primary" style={{ marginTop: 12 }} onClick={saveProfile} disabled={savingProfile || photoBusy}>
-            {savingProfile ? <span className="spinner" /> : 'Save Profile'}
-          </button>
-        </div>
+            <Field label="Mobile number" icon={<PhoneIcon />} type="tel" autoComplete="tel" placeholder="+94 7X XXX XXXX" value={phone} onChange={e => setPhone(e.target.value)} />
+            <Field label="Date of birth" icon={<CalendarIcon />} type="date" htmlInput={{ max: new Date().toISOString().slice(0, 10) }} value={dob} onChange={e => setDob(e.target.value)} />
+            <Field label="Bio" multiline minRows={3} htmlInput={{ maxLength: 300 }} placeholder="A few words about you" value={bio} onChange={e => setBio(e.target.value)} />
+          </Stack>
+          <Button variant="contained" type="submit" fullWidth sx={{ mt: 1.5 }} loading={savingProfile} disabled={photoBusy}>Save Profile</Button>
+        </Paper>
 
         {/* Appearance */}
-        <div className="glass-card" style={{ padding: 22 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 800, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <MoonIcon size={17} /> Appearance
-          </h3>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>Dark Mode</div>
-              <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 2 }}>Saved on this device</div>
-            </div>
-            <button onClick={toggle} role="switch" aria-checked={darkMode} aria-label="Dark mode" style={{
-              width: 48, height: 26, borderRadius: 13, border: 'none', cursor: 'pointer',
-              background: darkMode ? 'var(--green-700)' : 'var(--line)',
-              position: 'relative', transition: 'background .2s ease',
-            }}>
-              <div style={{
-                width: 20, height: 20, borderRadius: '50%', background: '#fff', position: 'absolute', top: 3,
-                left: darkMode ? 25 : 3, transition: 'left .2s ease',
-              }} />
-            </button>
-          </div>
-        </div>
+        <Paper variant="glass" sx={{ p: { xs: 2, md: 2.75 }, minWidth: 0 }}>
+          {cardTitle(<MoonIcon size={17} />, 'Appearance')}
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, py: 1.5 }}>
+            <Box component="label" htmlFor="settings-dark" sx={{ cursor: 'pointer' }}>
+              <Box sx={{ fontSize: 14, fontWeight: 700 }}>Dark Mode</Box>
+              <Box sx={{ fontSize: 12, color: 'var(--ink-soft)', mt: 0.25 }}>Saved on this device</Box>
+            </Box>
+            <Switch id="settings-dark" checked={darkMode} onChange={toggle} />
+          </Box>
+        </Paper>
 
         {/* Security */}
-        <div className="glass-card" style={{ padding: 22 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 800, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ShieldIcon size={17} /> Change Password
-          </h3>
+        <Paper variant="glass" component="form" sx={{ p: { xs: 2, md: 2.75 }, minWidth: 0 }} onSubmit={(e: React.FormEvent) => { e.preventDefault(); savePassword(); }}>
+          {cardTitle(<ShieldIcon size={17} />, 'Change Password')}
           <ErrorBox>{pwError}</ErrorBox>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div className="field-input"><LockIcon /><input type="password" autoComplete="current-password" placeholder="Current password" value={currentPw} onChange={e => setCurrentPw(e.target.value)} /></div>
-            <div className="field-input"><LockIcon /><input type="password" autoComplete="new-password" placeholder="New password (min 8 characters)" value={newPw} onChange={e => setNewPw(e.target.value)} /></div>
-            <div className="field-input"><LockIcon /><input type="password" autoComplete="new-password" placeholder="Confirm new password" value={confirmPw} onChange={e => setConfirmPw(e.target.value)} /></div>
-            <button className="btn-primary" onClick={savePassword} disabled={savingPw || !currentPw || !newPw}>
-              {savingPw ? <span className="spinner" /> : 'Update Password'}
-            </button>
-          </div>
-        </div>
+          <Stack sx={{ gap: 1.25 }}>
+            <PasswordField label="Current password" icon={<LockIcon />} autoComplete="current-password" value={currentPw} onChange={e => setCurrentPw(e.target.value)} />
+            <PasswordField label="New password" helperText="At least 8 characters" icon={<LockIcon />} autoComplete="new-password" value={newPw} onChange={e => setNewPw(e.target.value)} />
+            <PasswordField label="Confirm new password" icon={<LockIcon />} autoComplete="new-password" value={confirmPw} onChange={e => setConfirmPw(e.target.value)} />
+            <Button variant="contained" type="submit" fullWidth loading={savingPw} disabled={!currentPw || !newPw}>Update Password</Button>
+          </Stack>
+        </Paper>
 
         {/* System */}
-        <div className="glass-card" style={{ padding: 22 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 800, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <SettingsIcon size={17} /> System
-          </h3>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', lineHeight: 2 }}>
+        <Paper variant="glass" sx={{ p: { xs: 2, md: 2.75 }, minWidth: 0 }}>
+          {cardTitle(<SettingsIcon size={17} />, 'System')}
+          <Box sx={{ fontSize: 12.5, color: 'var(--ink-soft)', lineHeight: 2, '& > div': { display: 'flex', alignItems: 'center', gap: 1 } }}>
             <div>App Version: <strong style={{ color: 'var(--ink)' }}>1.0.0</strong></div>
             <div>API Status: {statusBadge(health?.api, 'Connected', 'Unreachable')}</div>
             <div>Database: {statusBadge(health?.db, 'Healthy', 'Down')}</div>
-          </div>
-        </div>
-      </div>
+          </Box>
+        </Paper>
+      </Box>
     </div>
   );
 }

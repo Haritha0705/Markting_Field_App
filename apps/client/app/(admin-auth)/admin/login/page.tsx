@@ -3,13 +3,16 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, ADMIN_ROLES } from '@/lib/auth-context';
 import { authApi } from '@/lib/api';
-import { UserIcon, LockIcon, EyeIcon, EyeOffIcon, ShieldIcon } from '@/components/icons';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import { ErrorBox, Field, PasswordField } from '@/components/ui';
+import { UserIcon, LockIcon, ShieldIcon } from '@/components/icons';
 import { BrandLogo } from '@/components/brand-logo';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
@@ -54,67 +57,54 @@ export default function AdminLoginPage() {
 
       {/* Form */}
       <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px' }}>
-        <form onSubmit={handleLogin} className="glass-card admin-auth-card">
+        <Paper variant="glass" component="form" onSubmit={handleLogin} className="admin-auth-card">
           {/* Logo mark when the brand panel is hidden (tablet / phone) */}
-          <div className="admin-auth-mark" style={{ alignItems: 'center', gap: 10, marginBottom: 20 }}>
+          <Box className="admin-auth-mark" sx={{ alignItems: 'center', gap: 1.25, mb: 2.5 }}>
             <BrandLogo size={36} radius={11} />
             <div>
-              <div style={{ fontSize: 15, fontWeight: 800 }}>PGG Admin</div>
-              <div style={{ fontSize: 10, color: 'var(--ink-faint)', fontWeight: 600 }}>Head Office</div>
+              <Box sx={{ fontSize: 15, fontWeight: 800 }}>PGG Admin</Box>
+              <Box sx={{ fontSize: 10, color: 'var(--ink-faint)', fontWeight: 600 }}>Head Office</Box>
             </div>
-          </div>
+          </Box>
 
-          <div style={{ marginBottom: 24 }}>
-            <h1 style={{ fontSize: 24, fontWeight: 800 }}>Admin Login</h1>
-            <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 4 }}>Sign in to the PGG head office panel</p>
-          </div>
+          <Box sx={{ mb: 3 }}>
+            <Box component="h1" sx={{ fontSize: 24, fontWeight: 800 }}>Admin Login</Box>
+            <Box component="p" sx={{ fontSize: 13, color: 'var(--ink-soft)', mt: 0.5 }}>Sign in to the PGG head office panel</Box>
+          </Box>
 
-          {error && (
-            <div role="alert" style={{
-              background: 'rgba(255,107,94,.14)',
-              border: '1px solid rgba(255,107,94,.3)',
-              borderRadius: 12,
-              padding: '10px 14px',
-              fontSize: 13,
-              color: 'var(--red-600)',
-              marginBottom: 16,
-              fontWeight: 600,
-            }}>{error}</div>
-          )}
+          <ErrorBox>{error}</ErrorBox>
 
-          <div style={{ marginBottom: 16 }}>
-            <label className="field-label" htmlFor="admin-email">Email Address</label>
-            <div className="field-input">
-              <UserIcon size={17} />
-              <input id="admin-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            </div>
-          </div>
+          <Field
+            id="admin-email"
+            label="Email Address"
+            icon={<UserIcon />}
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            sx={{ mb: 2 }}
+          />
+          <PasswordField
+            id="admin-password"
+            label="Password"
+            icon={<LockIcon />}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            sx={{ mb: 3 }}
+          />
 
-          <div style={{ marginBottom: 24 }}>
-            <label className="field-label" htmlFor="admin-password">Password</label>
-            <div className="field-input">
-              <LockIcon size={17} />
-              <input id="admin-password" type={showPw ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-              <button
-                type="button"
-                aria-label={showPw ? 'Hide password' : 'Show password'}
-                onClick={() => setShowPw(!showPw)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--ink-faint)' }}
-              >
-                {showPw ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
-              </button>
-            </div>
-          </div>
+          <Button variant="contained" type="submit" fullWidth loading={loading}>
+            Login
+          </Button>
 
-          <button className="btn-primary" type="submit" disabled={loading}>
-            {loading ? <span className="spinner" /> : 'Login'}
-          </button>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 20, fontSize: 12, color: 'var(--ink-soft)' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mt: 2.5, fontSize: 12, color: 'var(--ink-soft)' }}>
             <ShieldIcon size={15} />
             Secure login · Your data is protected
-          </div>
-        </form>
+          </Box>
+        </Paper>
       </main>
     </div>
   );

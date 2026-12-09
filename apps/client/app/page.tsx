@@ -2,15 +2,17 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, ADMIN_ROLES } from '@/lib/auth-context';
-import { ErrorBox } from '@/components/ui';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Collapse from '@mui/material/Collapse';
+import { ErrorBox, Field, InfoStrip, PasswordField } from '@/components/ui';
 import { authApi } from '@/lib/api';
-import { UserIcon, LockIcon, EyeIcon, EyeOffIcon, ShieldIcon } from '@/components/icons';
+import { UserIcon, LockIcon, ShieldIcon } from '@/components/icons';
 import { BrandLogo } from '@/components/brand-logo';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
@@ -23,10 +25,14 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Our own checks replace the browser's popups, so only one message shows at a time
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError('Enter a valid email address'); return; }
+    if (!password) { setError('Enter your password'); return; }
+    if (password.length < 8) { setError('Password must be at least 8 characters'); return; }
     setLoading(true);
     setError('');
     try {
-      const res = await authApi.login(email, password);
+      const res = await authApi.login(email.trim(), password);
       if (ADMIN_ROLES.includes(res.user.role)) {
         setError('Admin accounts sign in at the admin portal');
         return;
@@ -71,44 +77,51 @@ export default function LoginPage() {
       </div>
 
       {/* Login Form */}
-      <form onSubmit={handleLogin} style={{ flex: 1, padding: '26px 24px', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-soft)', marginBottom: 14 }}>Officer Login</div>
+      <Box component="form" onSubmit={handleLogin} noValidate sx={{ flex: 1, p: '26px 24px', display: 'flex', flexDirection: 'column' }}>
+        <Box component="h1" sx={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-soft)', mb: 1.75 }}>Officer Login</Box>
 
         <ErrorBox>{error}</ErrorBox>
 
-        <div style={{ marginBottom: 13 }}>
-          <div className="field-input">
-            <UserIcon size={17} />
-            <input type="email" placeholder="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </div>
-        </div>
+        <Field
+          icon={<UserIcon />}
+          type="email"
+          placeholder="Email Address"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          htmlInput={{ 'aria-label': 'Email Address' }}
+          sx={{ mb: 1.625 }}
+        />
+        <PasswordField
+          icon={<LockIcon />}
+          placeholder="Password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          htmlInput={{ 'aria-label': 'Password' }}
+          sx={{ mb: 1 }}
+        />
 
-        <div style={{ marginBottom: 13 }}>
-          <div className="field-input">
-            <LockIcon size={17} />
-            <input type={showPw ? 'text' : 'password'} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            <span style={{ cursor: 'pointer', display: 'flex', color: 'var(--ink-faint)' }} onClick={() => setShowPw(!showPw)}>
-              {showPw ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
-            </span>
-          </div>
-        </div>
-
-        <button type="button" onClick={() => setShowHelp((v) => !v)} style={{ alignSelf: 'flex-end', fontSize: 12.5, fontWeight: 700, color: 'var(--green-700)', marginBottom: showHelp ? 8 : 20, cursor: 'pointer', background: 'none', border: 'none' }}>Forgot Password?</button>
-        {showHelp && (
-          <div className="info-strip" style={{ marginBottom: 20 }}>
+        <Button variant="text" onClick={() => setShowHelp((v) => !v)} aria-expanded={showHelp} sx={{ alignSelf: 'flex-end', mb: showHelp ? 1 : 2 }}>
+          Forgot Password?
+        </Button>
+        <Collapse in={showHelp}>
+          <InfoStrip sx={{ mb: 2.5 }}>
             <span>Ask your Head Office administrator to reset your password.</span>
-          </div>
-        )}
+          </InfoStrip>
+        </Collapse>
 
-        <button className="btn-primary" type="submit" disabled={loading}>
-          {loading ? <span className="spinner" /> : 'Login'}
-        </button>
+        <Button variant="contained" type="submit" fullWidth loading={loading}>
+          Login
+        </Button>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 18, fontSize: 12, color: 'var(--ink-soft)' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.875, mt: 2.25, fontSize: 12, color: 'var(--ink-soft)' }}>
           <ShieldIcon size={15} />
           Secure login · Your data is protected
-        </div>
-      </form>
+        </Box>
+      </Box>
     </div>
   );
 }

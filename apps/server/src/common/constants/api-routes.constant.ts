@@ -12,4 +12,5 @@ export const API_ROUTES = {
   DOCUMENTS: 'documents',
   DASHBOARD: 'dashboard',
   BRANCHES: 'branches',
+  AUDIT_LOGS: 'audit-logs',
 };

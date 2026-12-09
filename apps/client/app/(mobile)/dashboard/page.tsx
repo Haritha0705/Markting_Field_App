@@ -6,7 +6,12 @@ import { applicationsApi, authApi, imageUrl, notificationsApi } from '@/lib/api'
 import { getInitials, money, statusBadge } from '@/lib/format';
 import { errorMessage } from '@/lib/toast';
 import type { Application, ApplicationStats } from '@/lib/types';
-import { EmptyState, ErrorBox, Loading } from '@/components/ui';
+import Badge from '@mui/material/Badge';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import { Badge as StatusBadge, EmptyState, ErrorBox, Loading, RowCard, SectionTitle, UserAvatar } from '@/components/ui';
 import {
   BellIcon, PlusIcon, UsersIcon, FileIcon, ArrowRightIcon,
 } from '@/components/icons';
@@ -68,29 +73,27 @@ export default function DashboardPage() {
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--ink-faint)' }}>Marketing Officer</div>
         </div>
-        <Link href="/notifications" className="icon-btn" style={{ position: 'relative' }} aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
-          <BellIcon />
-          {unread > 0 && <span style={{
-            position: 'absolute', top: -3, right: -3, background: 'var(--red-600)', color: '#fff',
-            fontSize: 9.5, fontWeight: 800, minWidth: 16, height: 16, borderRadius: 8,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px',
-            animation: 'pulseDot 2.4s ease-in-out infinite',
-          }}>{unread > 99 ? '99+' : unread}</span>}
-        </Link>
-        <Link href="/profile" style={{ textDecoration: 'none' }} aria-label="Profile">
-          <div className="avatar" style={{ width: 38, height: 38, fontSize: 13, overflow: 'hidden' }}>
-            {user?.imgUrl && !photoFailed
-              ? <img src={imageUrl(user.imgUrl, 'c_fill,g_face,w_96,h_96')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={() => setPhotoFailed(true)} />
-              : user?.firstName?.[0] || 'O'}
-          </div>
-        </Link>
+        <IconButton component={Link} href="/notifications" aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
+          <Badge
+            badgeContent={unread}
+            max={99}
+            sx={{ '& .MuiBadge-badge:not(.MuiBadge-invisible)': { animation: 'pulseDot 2.4s ease-in-out infinite' }, '& .MuiBadge-badge': { background: 'var(--red-600)', color: '#fff', fontSize: 9.5, fontWeight: 800, minWidth: 16, height: 16, px: 0.375, top: -6, right: -6 } }}
+          >
+            <BellIcon />
+          </Badge>
+        </IconButton>
+        <Box component={Link} href="/profile" aria-label="Profile" sx={{ borderRadius: '50%', '&:focus-visible': { outline: '2px solid var(--green-700)', outlineOffset: 2 } }}>
+          <UserAvatar size={38} src={user?.imgUrl && !photoFailed ? imageUrl(user.imgUrl, 'c_fill,g_face,w_96,h_96') : undefined} slotProps={{ img: { onError: () => setPhotoFailed(true) } }} sx={{ fontSize: 13 }}>
+            {user?.firstName?.[0] || 'O'}
+          </UserAvatar>
+        </Box>
       </div>
 
       {/* Scrollable content */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '2px 0 22px' }}>
         {/* Overview Card */}
         {error && <div style={{ margin: '16px 20px 0' }}><ErrorBox>{error}</ErrorBox></div>}
-        <div className="overview-card" style={{ margin: '16px 20px 0' }}>
+        <Box component={Link} href="/clients" className="overview-card" sx={{ display: 'block', m: '16px 20px 0', textDecoration: 'none', '&:focus-visible': { outline: '2px solid var(--green-700)', outlineOffset: 2 } }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: 'rgba(255,255,255,.9)', position: 'relative', zIndex: 1 }}>
             <span>My Overview</span>
             <ArrowRightIcon size={16} />
@@ -98,7 +101,7 @@ export default function DashboardPage() {
           <div className="stat-grid-4" style={{ marginTop: 16, position: 'relative', zIndex: 1 }}>
             {[
               { label: 'Total Clients', value: stats?.total ?? 0 },
-              { label: 'Pending', value: (stats?.pending ?? 0) + (stats?.drafts ?? 0) },
+              { label: 'Pending', value: stats?.pending ?? 0 },
               { label: 'Verified', value: stats?.verified ?? 0 },
               { label: 'Postponed', value: stats?.rejected ?? 0 },
             ].map((s) => (
@@ -109,64 +112,77 @@ export default function DashboardPage() {
             ))}
           </div>
           {/* Decorative circle */}
-          <div style={{ position: 'absolute', width: 170, height: 170, borderRadius: '50%', border: '1.5px solid rgba(120,240,175,.2)', right: -60, top: -70 }} />
-        </div>
+          <div aria-hidden style={{ position: 'absolute', width: 170, height: 170, borderRadius: '50%', border: '1.5px solid rgba(120,240,175,.2)', right: -60, top: -70 }} />
+        </Box>
 
         {/* Quick Actions */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '22px 20px 10px' }}>
-          <h2 style={{ fontSize: 15.5, fontWeight: 800 }}>Quick Actions</h2>
+          <SectionTitle>Quick Actions</SectionTitle>
         </div>
         <div style={{ display: 'flex', gap: 12, padding: '0 20px' }}>
-          <Link href="/clients/new" className="qa-btn">
-            <div className="qa-icon"><PlusIcon size={19} /></div>
-            <span>New Client</span>
-          </Link>
-          <Link href="/clients" className="qa-btn">
-            <div className="qa-icon"><UsersIcon size={19} /></div>
-            <span>Clients</span>
-          </Link>
-          <Link href="/quotation" className="qa-btn">
-            <div className="qa-icon"><FileIcon size={19} /></div>
-            <span>Quotation</span>
-          </Link>
+          <QuickAction href="/clients/new" icon={<PlusIcon size={19} />} label="New Client" />
+          <QuickAction href="/clients" icon={<UsersIcon size={19} />} label="Clients" />
+          <QuickAction href="/quotation" icon={<FileIcon size={19} />} label="Quotation" />
         </div>
 
         {/* Recent Clients */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '22px 20px 10px' }}>
-          <h2 style={{ fontSize: 15.5, fontWeight: 800 }}>Recent Clients</h2>
-          <Link href="/clients" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--green-700)', textDecoration: 'none' }}>View All</Link>
+          <SectionTitle>Recent Clients</SectionTitle>
+          <Button variant="text" component={Link} href="/clients">View All</Button>
         </div>
         <div className="row-list" style={{ padding: '0 20px' }}>
           {recentClients === null ? (
             !error && <Loading />
           ) : recentClients.length === 0 ? (
-            <div className="glass-card-md">
+            <Paper variant="glassMd" sx={{ gridColumn: '1 / -1' }}>
               <EmptyState>No clients yet. Tap <strong>New Client</strong> to onboard your first investor.</EmptyState>
-            </div>
+            </Paper>
           ) : (
             recentClients.map((c, i) => {
               const badge = statusBadge(c.status);
               return (
-                <Link key={c.id} href={`/clients/${c.id}`} className="client-row stagger-item" style={{ animationDelay: `${i * 0.07}s` }}>
-                  <div className="avatar" style={{ width: 42, height: 42, fontSize: 14 }}>{getInitials(c.fullName)}</div>
+                <RowCard key={c.id} href={c.status === 'draft' ? `/clients/new?id=${c.id}` : `/clients/${c.id}`} className="stagger-item" style={{ animationDelay: `${i * 0.07}s` }}>
+                  <UserAvatar size={42} sx={{ fontSize: 14 }}>{getInitials(c.fullName)}</UserAvatar>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="clamp-2" style={{ fontSize: 14.5, fontWeight: 700 }}>{c.fullName}</div>
                     <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 2 }}>{c.referenceNumber}</div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <span className={badge.className}>{badge.label}</span>
+                    <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
                     {c.investment && (
                       <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 5, fontWeight: 600 }}>
                         {money(c.investment.totalAmount)}
                       </div>
                     )}
                   </div>
-                </Link>
+                </RowCard>
               );
             })
           )}
         </div>
       </div>
     </>
+  );
+}
+
+function QuickAction({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
+  return (
+    <Paper
+      variant="glassMd"
+      component={Link}
+      href={href}
+      sx={{
+        flex: 1, minWidth: 0, p: { xs: '14px 6px', sm: '16px 10px' }, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
+        color: 'var(--ink)', textDecoration: 'none', transition: 'transform .15s ease, border-color .2s ease',
+        '&:hover': { borderColor: 'var(--green-500)', transform: 'translateY(-2px)' },
+        '&:active': { transform: 'scale(.96)' },
+        '&:focus-visible': { outline: '2px solid var(--green-700)', outlineOffset: 2 },
+      }}
+    >
+      <Box sx={{ width: 38, height: 38, borderRadius: '11px', background: 'rgba(47,210,122,.14)', boxShadow: 'inset 0 0 0 1px rgba(47,210,122,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--green-700)' }}>
+        {icon}
+      </Box>
+      <Box component="span" sx={{ fontSize: { xs: 12, sm: 12.5 }, fontWeight: 700, textAlign: 'center' }}>{label}</Box>
+    </Paper>
   );
 }

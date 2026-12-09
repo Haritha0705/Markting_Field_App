@@ -7,7 +7,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Nationality, QuotationStatus } from '../enums/client.enums';
+import {
+  Nationality,
+  PayoutFrequency,
+  QuotationStatus,
+} from '../enums/client.enums';
 import { User } from '../../users/entities/user.entity';
 
 @Entity('quotations')
@@ -17,6 +21,25 @@ export class Quotation {
 
   @Column({ name: 'client_name', nullable: true })
   clientName: string;
+
+  @Column({ nullable: true })
+  telephone: string;
+
+  @Column({ nullable: true })
+  address: string;
+
+  /** Last day the quoted figures are valid. */
+  @Column({ name: 'valid_until', type: 'date', nullable: true })
+  validUntil: string;
+
+  /** Null on quotations made before payout types existed (old monthly-% rule). */
+  @Column({
+    name: 'payout_frequency',
+    type: 'enum',
+    enum: PayoutFrequency,
+    nullable: true,
+  })
+  payoutFrequency: PayoutFrequency | null;
 
   @Column({
     type: 'enum',
@@ -62,6 +85,15 @@ export class Quotation {
     nullable: true,
   })
   monthlyProfit: number;
+
+  @Column({
+    name: 'annual_profit',
+    type: 'decimal',
+    precision: 15,
+    scale: 2,
+    nullable: true,
+  })
+  annualProfit: number;
 
   @Column({
     name: 'total_profit',

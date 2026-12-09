@@ -5,14 +5,20 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, In, Like, FindOptionsWhere } from 'typeorm';
+import {
+  Repository,
+  ILike,
+  In,
+  Like,
+  FindOptionsWhere,
+  EntityManager,
+} from 'typeorm';
 import { randomInt } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { Application } from '../entities/application.entity';
 import { Investment } from '../entities/investment.entity';
 import { BankingDetail } from '../entities/banking-detail.entity';
 import { Nominee } from '../entities/nominee.entity';
-1;
 import { Document } from '../entities/document.entity';
 import { Branch } from '../entities/branch.entity';
 import { Payment } from '../entities/payment.entity';
@@ -40,6 +46,7 @@ import {
   UploadedBuffer,
 } from '../../../common/storage/cloudinary.service';
 import { NotificationService } from './notification.service';
+import { MailService } from '../../../common/mail/mail.service';
 
 /** The authenticated caller, as attached to the request by AuthGuard. */
 export interface RequestUser {
@@ -49,8 +56,13 @@ export interface RequestUser {
 
 const ADMIN_ROLES = [Role.Admin, Role.SuperAdmin];
 const EDITABLE_STATUSES = [ApplicationStatus.DRAFT, ApplicationStatus.REJECTED];
-const OTP_TTL_SECONDS = 5 * 60;
-const OTP_MAX_ATTEMPTS = 5;
+const EMAIL_CODE_TTL_SECONDS = 10 * 60;
+const EMAIL_CODE_MAX_ATTEMPTS = 5;
+/** Minimum wait before another code can be emailed. */
+const EMAIL_CODE_RESEND_SECONDS = 60;
+
+const normalizeEmail = (email?: string | null) =>
+  email?.trim().toLowerCase() || undefined;
 
 /** Documents that must be uploaded before an application can be submitted. Supporting documents (NIC, address proof, photo) are optional. */
 const REQUIRED_DOCUMENTS: DocumentType[] = [
@@ -101,6 +113,7 @@ export class ApplicationService {
     @InjectRepository(Payment)
     private readonly paymentRepo: Repository<Payment>,
     private readonly notificationService: NotificationService,
+    private readonly mail: MailService,
   ) {}
 
   // ─── Wizard steps ──────────────────────────────────────────
@@ -109,14 +122,15 @@ export class ApplicationService {
     dto: CreateApplicationDto,
     officerId: string,
   ): Promise<Application> {
-    const referenceNumber = await this.generateReferenceNumber(dto.branchId);
+    const prefix = await this.referencePrefix(dto.branchId);
 
     const application = this.applicationRepo.create({
-      referenceNumber,
       investorType: dto.investorType,
       fullName: dto.fullName.trim(),
       nicPassport: dto.nicPassport.trim(),
       mobileNumber: dto.mobileNumber.trim(),
+      officerName: dto.officerName,
+      regionalManagerName: dto.regionalManagerName,
       jointInvestorName: dto.jointInvestorName,
       companyName: dto.companyName,
       otherInvestorType: dto.otherInvestorType,
@@ -128,7 +142,7 @@ export class ApplicationService {
           ? dto.postalAddress
           : dto.residentialAddress,
       postalSameAsResidential: dto.postalSameAsResidential ?? true,
-      emailAddress: dto.emailAddress || undefined,
+      emailAddress: normalizeEmail(dto.emailAddress),
       occupation: dto.occupation,
       status: ApplicationStatus.DRAFT,
       currentStep: ApplicationStep.INVESTMENT,
@@ -136,7 +150,20 @@ export class ApplicationService {
       branch: dto.branchId ? ({ id: dto.branchId } as Branch) : undefined,
     });
 
-    const savedApp = await this.applicationRepo.save(application);
+    // Pick the next number and insert in one transaction, holding a lock on
+    // this prefix, so two officers saving at once never get the same number.
+    const savedApp = await this.applicationRepo.manager.transaction(
+      async (manager) => {
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+          prefix,
+        ]);
+        application.referenceNumber = await this.nextReferenceNumber(
+          manager,
+          prefix,
+        );
+        return manager.save(application);
+      },
+    );
 
     // Create default document checklist
     await this.createDefaultDocuments(savedApp.id);
@@ -152,11 +179,15 @@ export class ApplicationService {
     const app = await this.findEditable(id, user);
     const mobileChanged =
       !!dto.mobileNumber && dto.mobileNumber.trim() !== app.mobileNumber;
+    const newEmail = normalizeEmail(dto.emailAddress);
+    const emailChanged = !!newEmail && newEmail !== normalizeEmail(app.emailAddress);
     await this.applicationRepo.update(id, {
       investorType: dto.investorType ?? app.investorType,
       fullName: dto.fullName?.trim() ?? app.fullName,
       nicPassport: dto.nicPassport?.trim() ?? app.nicPassport,
       mobileNumber: dto.mobileNumber?.trim() ?? app.mobileNumber,
+      officerName: dto.officerName,
+      regionalManagerName: dto.regionalManagerName,
       jointInvestorName: dto.jointInvestorName,
       companyName: dto.companyName,
       otherInvestorType: dto.otherInvestorType,
@@ -171,12 +202,15 @@ export class ApplicationService {
           : (dto.residentialAddress ?? app.residentialAddress),
       postalSameAsResidential:
         dto.postalSameAsResidential ?? app.postalSameAsResidential,
-      emailAddress: dto.emailAddress || app.emailAddress,
+      emailAddress: newEmail || app.emailAddress,
       occupation: dto.occupation ?? app.occupation,
       branch: dto.branchId ? ({ id: dto.branchId } as Branch) : app.branch,
       currentStep: Math.max(app.currentStep, ApplicationStep.INVESTMENT),
       // A new number has to be verified again
       phoneVerified: mobileChanged ? false : app.phoneVerified,
+      // A new email address has to be verified again
+      emailVerified: emailChanged ? false : app.emailVerified,
+      ...(emailChanged && { otpHash: null, otpExpiresAt: null, otpAttempts: 0 }),
     });
     return this.findById(id);
   }
@@ -410,32 +444,65 @@ export class ApplicationService {
     return this.findById(id);
   }
 
-  // ─── Phone OTP ─────────────────────────────────────────────
+  // ─── Email verification code ───────────────────────────────
+  // The otp_* columns hold the hash, expiry and attempts of the emailed code.
 
-  async sendOtp(id: string, user: RequestUser) {
+  async sendEmailCode(id: string, user: RequestUser) {
     const app = await this.findEditable(id, user);
+    const email = normalizeEmail(app.emailAddress);
+    if (!email) {
+      throw new BadRequestException(
+        "Add the client's email address in Personal Details first",
+      );
+    }
+    if (app.emailVerified) {
+      throw new BadRequestException('This email address is already verified');
+    }
+
+    const current = await this.applicationRepo.findOne({
+      where: { id },
+      select: { id: true, otpExpiresAt: true },
+    });
+    if (current?.otpExpiresAt) {
+      const sentAt = current.otpExpiresAt.getTime() - EMAIL_CODE_TTL_SECONDS * 1000;
+      const wait = Math.ceil(
+        (sentAt + EMAIL_CODE_RESEND_SECONDS * 1000 - Date.now()) / 1000,
+      );
+      if (wait > 0) {
+        throw new BadRequestException(
+          `Please wait ${wait}s before requesting another code`,
+        );
+      }
+    }
+
     const code = String(randomInt(100000, 1000000));
-    await this.applicationRepo.update(id, {
-      otpHash: await bcrypt.hash(code, 10),
-      otpExpiresAt: new Date(Date.now() + OTP_TTL_SECONDS * 1000),
-      otpAttempts: 0,
+    const minutes = EMAIL_CODE_TTL_SECONDS / 60;
+    // Send first, so a failed email never leaves a code nobody received
+    await this.mail.send({
+      to: email,
+      subject: `${code} is your Prestige Glamour Group verification code`,
+      text:
+        `Dear ${app.fullName},\n\n` +
+        `Your verification code is: ${code}\n\n` +
+        `Give this code to your field officer to confirm your email address for application ${app.referenceNumber}. ` +
+        `It expires in ${minutes} minutes.\n\n` +
+        `If you did not request this, please ignore this email.\n\nPrestige Glamour Group`,
+      html: emailCodeHtml(app.fullName, code, app.referenceNumber, minutes),
     });
 
-    // Until an SMS gateway is connected (SMS_GATEWAY set), the code is logged
-    // and returned to the app so officers can finish onboarding. Once the
-    // gateway is added the code is only sent by SMS and never returned.
-    this.logger.log(
-      `OTP for ${app.referenceNumber} (${app.mobileNumber}): ${code}`,
-    );
-    const smsConnected = !!process.env.SMS_GATEWAY;
+    await this.applicationRepo.update(id, {
+      otpHash: await bcrypt.hash(code, 10),
+      otpExpiresAt: new Date(Date.now() + EMAIL_CODE_TTL_SECONDS * 1000),
+      otpAttempts: 0,
+    });
     return {
-      sentTo: app.mobileNumber,
-      expiresInSeconds: OTP_TTL_SECONDS,
-      ...(smsConnected ? {} : { devCode: code }),
+      sentTo: email,
+      expiresInSeconds: EMAIL_CODE_TTL_SECONDS,
+      resendInSeconds: EMAIL_CODE_RESEND_SECONDS,
     };
   }
 
-  async verifyOtp(
+  async verifyEmailCode(
     id: string,
     code: string,
     user: RequestUser,
@@ -451,23 +518,28 @@ export class ApplicationService {
       },
     });
     if (!secret?.otpHash || !secret.otpExpiresAt) {
-      throw new BadRequestException('Request an OTP first');
+      throw new BadRequestException('Send a verification code first');
     }
     if (secret.otpExpiresAt.getTime() < Date.now()) {
-      throw new BadRequestException('OTP has expired. Request a new one');
+      throw new BadRequestException('The code has expired. Send a new one');
     }
-    if (secret.otpAttempts >= OTP_MAX_ATTEMPTS) {
-      throw new BadRequestException('Too many attempts. Request a new OTP');
+    if (secret.otpAttempts >= EMAIL_CODE_MAX_ATTEMPTS) {
+      throw new BadRequestException('Too many wrong attempts. Send a new code');
     }
     const ok = await bcrypt.compare(code, secret.otpHash);
     if (!ok) {
+      const left = EMAIL_CODE_MAX_ATTEMPTS - secret.otpAttempts - 1;
       await this.applicationRepo.update(id, {
         otpAttempts: secret.otpAttempts + 1,
       });
-      throw new BadRequestException('Incorrect OTP');
+      throw new BadRequestException(
+        left > 0
+          ? `Incorrect code. ${left} attempt${left === 1 ? '' : 's'} left`
+          : 'Incorrect code. Send a new one',
+      );
     }
     await this.applicationRepo.update(id, {
-      phoneVerified: true,
+      emailVerified: true,
       otpHash: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -484,7 +556,7 @@ export class ApplicationService {
     if (!app.investment || Number(app.investment.totalAmount) <= 0)
       missing.push('investment details');
     if (!app.declarationAccepted) missing.push('accepted declaration');
-    if (!app.phoneVerified) missing.push('phone verification');
+    if (!app.emailVerified) missing.push('email verification');
     for (const type of REQUIRED_DOCUMENTS) {
       const doc = app.documents?.find((d) => d.documentType === type);
       if (doc?.status !== DocumentStatus.UPLOADED)
@@ -809,7 +881,7 @@ export class ApplicationService {
       .filter((s) => valid.includes(s)) as ApplicationStatus[];
   }
 
-  private async generateReferenceNumber(branchId?: string): Promise<string> {
+  private async referencePrefix(branchId?: string): Promise<string> {
     let branchCode = 'PGG';
     if (branchId) {
       const branch = await this.branchRepo.findOne({
@@ -818,9 +890,16 @@ export class ApplicationService {
       if (!branch) throw new BadRequestException('Unknown branch');
       branchCode = branch.code;
     }
-    const prefix = `${branchCode}-${new Date().getFullYear()}-`;
+    return `${branchCode}-${new Date().getFullYear()}-`;
+  }
+
+  /** Call inside a transaction that holds the advisory lock for `prefix`. */
+  private async nextReferenceNumber(
+    manager: EntityManager,
+    prefix: string,
+  ): Promise<string> {
     // Continue from the highest number used for this prefix, not the row count
-    const last = await this.applicationRepo.findOne({
+    const last = await manager.findOne(Application, {
       where: { referenceNumber: Like(`${prefix}%`) },
       order: { referenceNumber: 'DESC' },
       select: { id: true, referenceNumber: true },
@@ -842,4 +921,24 @@ export class ApplicationService {
     );
     await this.documentRepo.save(docs);
   }
+}
+
+const escapeHtml = (v: string) =>
+  v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+function emailCodeHtml(name: string, code: string, reference: string, minutes: number) {
+  return `<!doctype html>
+<html><body style="margin:0;padding:24px;background:#f4f6f5;font-family:Arial,Helvetica,sans-serif;color:#1b2420">
+  <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">
+    <tr><td>
+      <h2 style="margin:0 0 4px;font-size:18px">Prestige Glamour Group</h2>
+      <p style="margin:0 0 20px;font-size:13px;color:#5b6b63">Email verification</p>
+      <p style="font-size:14px;margin:0 0 16px">Dear ${escapeHtml(name)},</p>
+      <p style="font-size:14px;margin:0 0 16px">Use this code to confirm your email address for application <strong>${escapeHtml(reference)}</strong>:</p>
+      <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;background:#eef8f2;color:#17834b;border-radius:10px;padding:16px 0;margin:0 0 16px">${code}</div>
+      <p style="font-size:13px;color:#5b6b63;margin:0 0 6px">The code expires in ${minutes} minutes. Give it only to your field officer.</p>
+      <p style="font-size:13px;color:#5b6b63;margin:0">If you did not request this, you can ignore this email.</p>
+    </td></tr>
+  </table>
+</body></html>`;
 }

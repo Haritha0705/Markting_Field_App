@@ -113,6 +113,11 @@ export interface Application {
   id: string;
   referenceNumber: string;
   investorType: 'individual' | 'joint' | 'company' | 'other';
+  officerName?: string | null;
+  regionalManagerName?: string | null;
+  jointInvestorName?: string | null;
+  companyName?: string | null;
+  otherInvestorType?: string | null;
   fullName: string;
   nicPassport: string;
   dateOfBirth?: string | null;
@@ -125,6 +130,7 @@ export interface Application {
   currentStep: number;
   declarationAccepted: boolean;
   phoneVerified: boolean;
+  emailVerified: boolean;
   submittedAt?: string | null;
   approvedAt?: string | null;
   rejectionReason?: string | null;
@@ -154,9 +160,19 @@ export interface AdminStats extends ApplicationStats {
   activeOfficers: number;
 }
 
+export type PayoutFrequency = 'monthly' | 'annually';
+
+/** Default yearly rates (%) per payout type, matching the server. */
+export const DEFAULT_PAYOUT_RATES: Record<PayoutFrequency, number> = { monthly: 30, annually: 40 };
+
 export interface Quotation {
   id: string;
   clientName?: string;
+  telephone?: string | null;
+  address?: string | null;
+  validUntil?: string | null;
+  payoutFrequency?: PayoutFrequency | null;
+  annualProfit?: Money | null;
   nationality: 'sinhala' | 'islam';
   investmentAmount: Money;
   ratePercentage?: Money | null;
@@ -169,6 +185,18 @@ export interface Quotation {
   adminNotes?: string;
   createdAt: string;
   createdBy?: PersonRef | null;
+  approvedBy?: PersonRef | null;
+  approvedAt?: string | null;
+}
+
+export interface AuditLog {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId?: string | null;
+  actor?: PersonRef | null;
+  details?: Record<string, unknown> | null;
+  createdAt: string;
 }
 
 export interface AppNotification {

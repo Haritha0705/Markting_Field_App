@@ -48,6 +48,18 @@ export enum DocumentStatus {
   NOT_APPLICABLE = 'not_applicable',
 }
 
+/** How the investor is paid: monthly instalments or once a year. */
+export enum PayoutFrequency {
+  MONTHLY = 'monthly',
+  ANNUALLY = 'annually',
+}
+
+/** Default yearly rates (%) per payout type. Monthly payout = yearly profit ÷ 12. */
+export const DEFAULT_PAYOUT_RATES: Record<PayoutFrequency, number> = {
+  [PayoutFrequency.MONTHLY]: 30,
+  [PayoutFrequency.ANNUALLY]: 40,
+};
+
 export enum QuotationStatus {
   PENDING = 'pending',
   APPROVED = 'approved',

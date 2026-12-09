@@ -34,6 +34,13 @@ export class Application {
   referenceNumber: string;
 
   // Personal Details (Step 1)
+  // Officer and regional manager names as written on the application form
+  @Column({ name: 'officer_name', nullable: true })
+  officerName: string;
+
+  @Column({ name: 'regional_manager_name', nullable: true })
+  regionalManagerName: string;
+
   @Column({
     name: 'investor_type',
     type: 'enum',

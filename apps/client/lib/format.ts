@@ -24,18 +24,31 @@ export const timeAgo = (v: string) => {
   return formatDate(v);
 };
 
-/** Badge class + label for an application status (same mapping on every page). */
-export const statusBadge = (status: ApplicationStatus | string) => {
+/** Badge tone + label for an application status (same mapping on every page). */
+export const statusBadge = (status: ApplicationStatus | string): { tone: 'verified' | 'pending' | 'rejected'; label: string } => {
   switch (status) {
     case 'approved':
-      return { className: 'badge badge-verified', label: 'Verified' };
+      return { tone: 'verified', label: 'Verified' };
     case 'rejected':
-      return { className: 'badge badge-rejected', label: 'Rejected' };
+      return { tone: 'rejected', label: 'Rejected' };
     case 'draft':
-      return { className: 'badge badge-pending', label: 'Draft' };
+      return { tone: 'pending', label: 'Draft' };
     default:
-      return { className: 'badge badge-pending', label: 'Pending' };
+      return { tone: 'pending', label: 'Pending' };
   }
 };
 
 export const today = () => new Date().toISOString().slice(0, 10);
+
+/** YYYY-MM-DD for a date `days` from today (local time). */
+export const daysFromToday = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export const formatDateTime = (v?: string | null) =>
+  v ? new Date(v).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+
+/** True when a YYYY-MM-DD "valid until" date is before today. */
+export const isExpired = (validUntil?: string | null) => !!validUntil && validUntil < daysFromToday(0);

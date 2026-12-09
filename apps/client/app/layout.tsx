@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
+import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import "./globals.css";
-import { AuthProvider } from "@/lib/auth-context";
-import { ToastProvider } from "@/lib/toast";
-import { ThemeInit } from "@/lib/theme";
+import { Providers } from "@/components/providers";
 import { PwaInit } from "@/components/pwa";
 
 export const metadata: Metadata = {
@@ -33,15 +33,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className="h-full antialiased">
-      <body className="min-h-full flex flex-col" style={{ background: 'var(--bg)', color: 'var(--ink)' }}>
-        <AuthProvider>
-          <ToastProvider>
-            <ThemeInit />
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <body>
+        {/* Applies the saved light/dark choice before first paint (no flash) */}
+        <InitColorSchemeScript attribute="data-theme" defaultMode="dark" modeStorageKey="pgg_theme" />
+        <AppRouterCacheProvider>
+          <Providers>
             <PwaInit />
             {children}
-          </ToastProvider>
-        </AuthProvider>
+          </Providers>
+        </AppRouterCacheProvider>
       </body>
     </html>
   );

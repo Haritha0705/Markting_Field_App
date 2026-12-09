@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { InfoIcon } from '@/components/icons';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import { CloseIcon, InfoIcon } from '@/components/icons';
 
 const INSTALL_DISMISSED_KEY = 'pgg_install_dismissed';
 const DISMISS_FOR_MS = 7 * 24 * 60 * 60 * 1000;
@@ -121,15 +124,16 @@ export function PwaInit() {
       )}
 
       {waiting ? (
-        <div className="pwa-banner" role="status" aria-live="polite">
+        <Paper className="pwa-banner" role="status" aria-live="polite">
           <span style={{ display: 'flex', color: 'var(--green-700)' }}><InfoIcon size={17} /></span>
           <span style={{ flex: 1 }}>A new version of the app is available.</span>
-          <button type="button" className="pwa-banner-action" onClick={() => waiting.postMessage({ type: 'SKIP_WAITING' })}>
+          <Button variant="contained" size="small" onClick={() => waiting.postMessage({ type: 'SKIP_WAITING' })}>
             Update
-          </button>
-        </div>
+          </Button>
+        </Paper>
       ) : installEvent || showIosHint ? (
-        <div className="pwa-banner" role="dialog" aria-label="Install app">
+        <Paper className="pwa-banner" role="dialog" aria-label="Install app">
+          {/* eslint-disable-next-line @next/next/no-img-element -- static PWA icon */}
           <img src="/icons/icon-192.png" alt="" width={34} height={34} style={{ borderRadius: 9, flexShrink: 0 }} />
           <span style={{ flex: 1 }}>
             {installEvent ? (
@@ -139,10 +143,12 @@ export function PwaInit() {
             )}
           </span>
           {installEvent && (
-            <button type="button" className="pwa-banner-action" onClick={install}>Install</button>
+            <Button variant="contained" size="small" onClick={install}>Install</Button>
           )}
-          <button type="button" className="pwa-banner-close" onClick={dismissInstall} aria-label="Dismiss">✕</button>
-        </div>
+          <IconButton size="small" onClick={dismissInstall} aria-label="Dismiss" sx={{ border: 0, background: 'none', color: 'var(--ink-soft)' }}>
+            <CloseIcon />
+          </IconButton>
+        </Paper>
       ) : null}
     </>
   );

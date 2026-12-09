@@ -2,10 +2,19 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { quotationsApi } from '@/lib/api';
-import { formatDate, money } from '@/lib/format';
+import { formatDate, isExpired, money } from '@/lib/format';
 import { errorMessage, useToast } from '@/lib/toast';
-import type { Page, Quotation } from '@/lib/types';
-import { EmptyState, ErrorBox, Loading } from '@/components/ui';
+import { DEFAULT_PAYOUT_RATES, type Page, type Quotation } from '@/lib/types';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Button from '@mui/material/Button';
+import Tooltip from '@mui/material/Tooltip';
+import { Badge, EmptyState, ErrorBox, Field, Loading, PageHeader, Pager, PillTabs } from '@/components/ui';
 
 const TABS: Record<string, Quotation['status'] | undefined> = {
   All: undefined,
@@ -13,8 +22,6 @@ const TABS: Record<string, Quotation['status'] | undefined> = {
   Approved: 'approved',
   Rejected: 'rejected',
 };
-const th = { padding: '12px 16px', textAlign: 'left' as const, fontWeight: 700, color: 'var(--ink-soft)', fontSize: 11.5 };
-const td = { padding: '12px 16px' };
 
 export default function AdminQuotationsPage() {
   const { token } = useAuth();
@@ -35,16 +42,22 @@ export default function AdminQuotationsPage() {
   }, [token, activeTab, pageNumber]);
 
   const replace = (q: Quotation) =>
-    setData((d) => d && {
-      ...d,
-      // Leave the row in place until the next refresh so the result is visible
-      content: d.content.map((x) => (x.id === q.id ? q : x)),
+    setData((d) => {
+      if (!d) return d;
+      // A reviewed quotation leaves a tab it no longer belongs to (e.g. Pending); the toast shows the result
+      const filter = TABS[activeTab];
+      if (filter && q.status !== filter) {
+        return { ...d, content: d.content.filter((x) => x.id !== q.id), totalElements: Math.max(0, d.totalElements - 1) };
+      }
+      return { ...d, content: d.content.map((x) => (x.id === q.id ? q : x)) };
     });
 
   const approve = async (q: Quotation) => {
     if (!token) return;
-    const rate = parseFloat(rateInput[q.id] || '');
-    if (!(rate >= 0 && rate <= 100) || rateInput[q.id] === undefined || rateInput[q.id] === '') {
+    const typed = rateInput[q.id];
+    // Empty input falls back to the payout type's default yearly rate
+    const rate = typed ? parseFloat(typed) : q.payoutFrequency ? DEFAULT_PAYOUT_RATES[q.payoutFrequency] : NaN;
+    if (!(rate >= 0 && rate <= 100)) {
       toast('Enter a rate between 0 and 100', 'error');
       return;
     }
@@ -76,84 +89,97 @@ export default function AdminQuotationsPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800 }}>Quotations</h1>
-        <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 4 }}>Manage quotation requests and set rates for Sinhala clients</p>
-      </div>
+      <PageHeader title="Quotations" subtitle={<>Manage quotation requests and set rates for Sinhala clients</>} />
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16, overflowX: 'auto' }}>
-        {Object.keys(TABS).map(t => (
-          <button key={t} className={`tab ${activeTab === t ? 'active' : ''}`} onClick={() => { setActiveTab(t); setPageNumber(0); }}>{t}</button>
-        ))}
-      </div>
+      <PillTabs
+        label="Filter by status"
+        value={activeTab}
+        onChange={(t) => { setActiveTab(t); setPageNumber(0); }}
+        items={Object.keys(TABS).map(t => ({ value: t, label: t }))}
+        sx={{ mb: 2 }}
+      />
 
       <ErrorBox>{error}</ErrorBox>
 
-      <div className="glass-card admin-table-wrap">
+      <TableContainer component={Paper} variant="glass" className="admin-table-wrap">
         {!rows ? (!error && <Loading />) : rows.length === 0 ? <EmptyState>No quotations here.</EmptyState> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--line)' }}>
-                {['Client', 'Officer', 'Category', 'Amount', 'Period', 'Rate', 'Maturity', 'Status', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHead>
+              <TableRow>
+                {['Client', 'Officer', 'Category', 'Amount', 'Payout', 'Period', 'Valid Until', 'Rate', 'Maturity', 'Status', 'Actions'].map(h => <TableCell key={h}>{h}</TableCell>)}
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {rows.map(q => (
-                <tr key={q.id} style={{ borderBottom: '1px solid var(--line)' }}>
-                  <td data-label="Client" style={td}>
+                <TableRow key={q.id}>
+                  <TableCell data-label="Client">
                     <div className="clamp-2" title={q.clientName} style={{ fontWeight: 700 }}>{q.clientName || 'Unnamed'}</div>
-                    <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>{formatDate(q.createdAt)}</div>
-                  </td>
-                  <td data-label="Officer" style={{ ...td, color: 'var(--ink-soft)' }}>{q.createdBy ? `${q.createdBy.firstName} ${q.createdBy.lastName}` : '-'}</td>
-                  <td data-label="Category" style={td}>
-                    <span className={`badge ${q.nationality === 'islam' ? 'badge-verified' : 'badge-pending'}`}>
+                    {q.telephone && <div style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{q.telephone}</div>}
+                    {q.address && <div className="clamp-2" title={q.address} style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{q.address}</div>}
+                    <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{formatDate(q.createdAt)}</div>
+                  </TableCell>
+                  <TableCell data-label="Officer" sx={{ color: 'var(--ink-soft)' }}>{q.createdBy ? `${q.createdBy.firstName} ${q.createdBy.lastName}` : '-'}</TableCell>
+                  <TableCell data-label="Category">
+                    <Badge tone={q.nationality === 'islam' ? 'verified' : 'pending'}>
                       {q.nationality === 'islam' ? 'Islam (Shariah)' : 'Sinhala'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell data-label="Amount" sx={{ fontWeight: 700 }}>{money(q.investmentAmount)}</TableCell>
+                  <TableCell data-label="Payout" sx={{ color: 'var(--ink-soft)' }}>
+                    {q.payoutFrequency === 'monthly' ? 'Monthly' : q.payoutFrequency === 'annually' ? 'Annually' : '-'}
+                  </TableCell>
+                  <TableCell data-label="Period" sx={{ color: 'var(--ink-soft)' }}>{q.periodValue} {q.periodUnit}</TableCell>
+                  <TableCell data-label="Valid Until" sx={{ color: isExpired(q.validUntil) ? 'var(--red-600)' : 'var(--ink-soft)' }}>
+                    <span>
+                      {q.validUntil ? formatDate(q.validUntil) : '-'}
+                      {isExpired(q.validUntil) && <span style={{ display: 'block', fontSize: 11, fontWeight: 700 }}>Expired</span>}
                     </span>
-                  </td>
-                  <td data-label="Amount" style={{ ...td, fontWeight: 700 }}>{money(q.investmentAmount)}</td>
-                  <td data-label="Period" style={{ ...td, color: 'var(--ink-soft)' }}>{q.periodValue} {q.periodUnit}</td>
-                  <td data-label="Rate" style={td}>
+                  </TableCell>
+                  <TableCell data-label="Rate">
                     {q.status === 'pending' ? (
-                      <span style={{ color: 'var(--ink-faint)' }}>To set</span>
+                      <span style={{ color: 'var(--ink-soft)' }}>To set</span>
                     ) : q.ratePercentage != null ? (
-                      <span style={{ fontWeight: 700, color: 'var(--green-700)' }}>{Number(q.ratePercentage)}%{q.nationality === 'islam' ? ' (Fixed)' : ''}</span>
+                      <span style={{ fontWeight: 700, color: 'var(--green-700)' }}>{Number(q.ratePercentage)}%{q.payoutFrequency ? ' / yr' : ''}{q.nationality === 'islam' ? ' (Fixed)' : ''}</span>
                     ) : '-'}
-                  </td>
-                  <td data-label="Maturity" style={{ ...td, fontWeight: 700 }}>{q.maturityValue != null ? money(q.maturityValue) : '-'}</td>
-                  <td data-label="Status" style={td}>
-                    <span className={`badge ${q.status === 'approved' ? 'badge-verified' : q.status === 'rejected' ? 'badge-rejected' : 'badge-pending'}`}>
+                  </TableCell>
+                  <TableCell data-label="Maturity" sx={{ fontWeight: 700 }}>{q.maturityValue != null ? money(q.maturityValue) : '-'}</TableCell>
+                  <TableCell data-label="Status">
+                    <Badge tone={q.status === 'approved' ? 'verified' : q.status === 'rejected' ? 'rejected' : 'pending'}>
                       {q.status === 'approved' ? 'Approved' : q.status === 'rejected' ? 'Rejected' : 'Pending'}
-                    </span>
-                  </td>
-                  <td data-label="Actions" style={td}>
+                    </Badge>
+                  </TableCell>
+                  <TableCell data-label="Actions">
                     {q.status === 'pending' ? (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', maxWidth: 170 }}>
-                        <div className="field-input" style={{ padding: '6px 10px', width: '100%' }}>
-                          <input type="number" min={0} max={100} step="0.01" placeholder="Rate %" aria-label={`Rate percentage for ${q.clientName || 'quotation'}`} value={rateInput[q.id] || ''} onChange={e => setRateInput({ ...rateInput, [q.id]: e.target.value })} style={{ fontSize: 13 }} />
-                        </div>
-                        <button className="btn-primary" style={{ padding: '8px 14px', fontSize: 12, width: 'auto' }} onClick={() => approve(q)} disabled={busyId === q.id}>
-                          {busyId === q.id ? <span className="spinner" /> : 'Approve'}
-                        </button>
-                        <button style={{ fontSize: 12, fontWeight: 700, color: 'var(--red-600)', background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => reject(q)} disabled={busyId === q.id}>Reject</button>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', maxWidth: 190 }}>
+                        <Field
+                          type="number"
+                          size="small"
+                          htmlInput={{ min: 0, max: 100, step: '0.01', inputMode: 'decimal', 'aria-label': `Rate percentage for ${q.clientName || 'quotation'}` }}
+                          placeholder={q.payoutFrequency ? `${DEFAULT_PAYOUT_RATES[q.payoutFrequency]}% (default)` : 'Rate %'}
+                          value={rateInput[q.id] || ''}
+                          onChange={e => setRateInput({ ...rateInput, [q.id]: e.target.value })}
+                          sx={{ width: 132, '& .MuiOutlinedInput-input': { py: '8px', px: '10px', fontSize: 13 } }}
+                        />
+                        <Tooltip title={isExpired(q.validUntil) ? 'Quotation has expired' : ''}>
+                          <span>
+                            <Button variant="contained" size="small" onClick={() => approve(q)} loading={busyId === q.id} disabled={isExpired(q.validUntil)}>Approve</Button>
+                          </span>
+                        </Tooltip>
+                        <Button variant="text" color="error" size="small" onClick={() => reject(q)} disabled={busyId === q.id}>Reject</Button>
                       </div>
                     ) : (
-                      <span style={{ fontSize: 12, color: 'var(--ink-faint)' }}>Completed</span>
+                      <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Completed</span>
                     )}
-                  </td>
-                </tr>
+                    <Button variant="text" size="small" href={`/quotations/${q.id}/document`} aria-label={`View quotation PDF for ${q.clientName || 'client'}`} sx={{ mt: 0.5, display: 'flex', width: 'fit-content' }}>PDF</Button>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
-      </div>
+      </TableContainer>
 
-      {data && data.totalPages > 1 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 14, fontSize: 12.5, color: 'var(--ink-soft)' }}>
-          <span>Page {pageNumber + 1} of {data.totalPages}</span>
-          <button className="btn-outline" style={{ width: 'auto', padding: '8px 14px' }} disabled={pageNumber === 0} onClick={() => setPageNumber(p => p - 1)}>Previous</button>
-          <button className="btn-outline" style={{ width: 'auto', padding: '8px 14px' }} disabled={pageNumber + 1 >= data.totalPages} onClick={() => setPageNumber(p => p + 1)}>Next</button>
-        </div>
-      )}
+      {data && <Pager page={pageNumber} totalPages={data.totalPages} onChange={setPageNumber} />}
     </div>
   );
 }

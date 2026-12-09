@@ -3,7 +3,10 @@ import * as bcrypt from 'bcrypt';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+import { ENV_FILE } from '../config/app-env';
+
+dotenv.config({ path: path.resolve(__dirname, '../..', ENV_FILE) });
+console.log(`Seeding using ${ENV_FILE}`);
 
 async function seed() {
   const client = new Client({

@@ -1,12 +1,14 @@
 'use client';
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { applicationsApi } from '@/lib/api';
 import { getInitials, money, statusBadge } from '@/lib/format';
 import { errorMessage } from '@/lib/toast';
 import type { Application } from '@/lib/types';
-import { EmptyState, ErrorBox, Loading } from '@/components/ui';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import { Badge, EmptyState, ErrorBox, Field, Loading, MobileHeader, PillTabs, RowCard, UserAvatar } from '@/components/ui';
 import { SearchIcon } from '@/components/icons';
 
 const TABS: { label: string; status?: string }[] = [
@@ -64,43 +66,40 @@ export default function ClientsListPage() {
 
   return (
     <>
-      <div style={{ padding: '14px 20px 6px' }}>
-        <h1 style={{ fontSize: 18, fontWeight: 800 }}>Clients List</h1>
-      </div>
-      <div style={{ padding: '6px 20px 0' }}>
-        <div className="search-box">
-          <SearchIcon />
-          <input
-            placeholder="Search name, NIC, reference..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search clients"
-          />
-        </div>
-        <div style={{ display: 'flex', gap: 8, margin: '16px 0 14px', overflowX: 'auto' }}>
-          {TABS.map((t) => (
-            <button key={t.label} className={`tab ${activeTab.label === t.label ? 'active' : ''}`} onClick={() => setActiveTab(t)}>
-              {t.label} {activeTab.label === t.label && clients ? `(${total})` : ''}
-            </button>
-          ))}
-        </div>
-      </div>
+      <MobileHeader title="Clients List" />
+      <Box sx={{ p: '6px 20px 0' }}>
+        <Field
+          type="search"
+          icon={<SearchIcon />}
+          placeholder="Search name, NIC, reference..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          htmlInput={{ 'aria-label': 'Search clients' }}
+        />
+        <PillTabs
+          label="Filter clients by status"
+          value={activeTab.label}
+          onChange={(v) => setActiveTab(TABS.find((t) => t.label === v) ?? TABS[0])}
+          items={TABS.map((t) => ({ value: t.label, label: `${t.label}${activeTab.label === t.label && clients ? ` (${total})` : ''}` }))}
+          sx={{ m: '16px 0 14px' }}
+        />
+      </Box>
       <div className="row-list" style={{ flex: 1, overflowY: 'auto', padding: '0 20px 22px', alignContent: 'start' }}>
         <ErrorBox>{error}</ErrorBox>
         {clients === null ? (
           <Loading />
         ) : clients.length === 0 ? (
           !error && (
-            <div className="glass-card-md">
+            <Paper variant="glassMd" sx={{ gridColumn: '1 / -1' }}>
               <EmptyState>{query ? `No clients match "${query}".` : 'No clients in this list yet.'}</EmptyState>
-            </div>
+            </Paper>
           )
         ) : (
           clients.map((c, i) => {
             const badge = statusBadge(c.status);
             return (
-              <Link key={c.id} href={`/clients/${c.id}`} className="client-row stagger-item" style={{ animationDelay: `${Math.min(i, 10) * 0.05}s` }}>
-                <div className="avatar" style={{ width: 42, height: 42, fontSize: 14 }}>{getInitials(c.fullName)}</div>
+              <RowCard key={c.id} href={c.status === 'draft' ? `/clients/new?id=${c.id}` : `/clients/${c.id}`} className="stagger-item" style={{ animationDelay: `${Math.min(i, 10) * 0.05}s` }}>
+                <UserAvatar size={42} sx={{ fontSize: 14 }}>{getInitials(c.fullName)}</UserAvatar>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="clamp-2" style={{ fontSize: 14.5, fontWeight: 700 }}>{c.fullName}</div>
                   <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 2 }}>
@@ -110,19 +109,19 @@ export default function ClientsListPage() {
                   </div>
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <span className={badge.className}>{badge.label}</span>
+                  <Badge tone={badge.tone}>{badge.label}</Badge>
                   <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 5, fontWeight: 600 }}>
                     {money(c.investment?.totalAmount)}
                   </div>
                 </div>
-              </Link>
+              </RowCard>
             );
           })
         )}
         {clients && clients.length < total && (
-          <button className="btn-outline" onClick={loadMore} disabled={loadingMore}>
-            {loadingMore ? 'Loading…' : 'Load more'}
-          </button>
+          <Button variant="outlined" fullWidth onClick={loadMore} loading={loadingMore} sx={{ gridColumn: '1 / -1' }}>
+            Load more
+          </Button>
         )}
       </div>
     </>

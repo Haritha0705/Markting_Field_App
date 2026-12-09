@@ -2,6 +2,7 @@ import type {
   AdminStats,
   AppNotification,
   Application,
+  AuditLog,
   ApplicationStats,
   Branch,
   DocumentType,
@@ -140,13 +141,13 @@ export const applicationsApi = {
     apiFetch<Application>(`/applications/${id}/documents/${documentType}`, { method: 'DELETE', token }),
   acceptDeclaration: (id: string, token: string) =>
     apiFetch<Application>(`/applications/${id}/declaration`, { method: 'PUT', token }),
-  sendOtp: (id: string, token: string) =>
-    apiFetch<{ sentTo: string; expiresInSeconds: number; devCode?: string }>(`/applications/${id}/otp/send`, {
+  sendEmailCode: (id: string, token: string) =>
+    apiFetch<{ sentTo: string; expiresInSeconds: number; resendInSeconds: number }>(`/applications/${id}/email-code/send`, {
       method: 'POST',
       token,
     }),
-  verifyOtp: (id: string, code: string, token: string) =>
-    apiFetch<Application>(`/applications/${id}/otp/verify`, { method: 'POST', body: { code }, token }),
+  verifyEmailCode: (id: string, code: string, token: string) =>
+    apiFetch<Application>(`/applications/${id}/email-code/verify`, { method: 'POST', body: { code }, token }),
   submit: (id: string, token: string) => apiFetch<Application>(`/applications/${id}/submit`, { method: 'PUT', token }),
   approve: (id: string, token: string) => apiFetch<Application>(`/applications/${id}/approve`, { method: 'PUT', token }),
   reject: (id: string, reason: string, token: string) =>
@@ -157,6 +158,12 @@ export const applicationsApi = {
 
 export const branchesApi = {
   getAll: (token: string) => apiFetch<Branch[]>('/branches', { token }),
+};
+
+// Audit logs (admins)
+export const auditApi = {
+  getAll: (params: { pageNumber?: number; size?: number; entityType?: string; entityId?: string; action?: string }, token: string) =>
+    apiFetch<Page<AuditLog>>(`/audit-logs?${qs({ ...params })}`, { token }),
 };
 
 // Quotations

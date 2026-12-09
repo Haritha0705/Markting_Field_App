@@ -6,9 +6,17 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "dev:qa": "NEXT_PUBLIC_API_URL=http://localhost:4100/app/v1 NEXT_DIST_DIR=.next-qa next dev -p 3100"
   },
   "dependencies": {
+    "@emotion/cache": "^11.14.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^9.6.0",
+    "@mui/material-nextjs": "^9.6.0",
+    "html-to-image": "^1.11.13",
+    "jspdf": "^4.2.1",
     "next": "16.4.2",
     "react": "19.3.0",
     "react-dom": "19.3.0"

@@ -6,12 +6,18 @@ import { applicationsApi } from '@/lib/api';
 import { formatDate, getInitials, money } from '@/lib/format';
 import { errorMessage } from '@/lib/toast';
 import type { Application, Page } from '@/lib/types';
-import { EmptyState, ErrorBox, Loading } from '@/components/ui';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import { EmptyState, ErrorBox, Field, Loading, PageHeader, Pager, UserAvatar } from '@/components/ui';
 import { SearchIcon } from '@/components/icons';
 
 const PAGE_SIZE = 20;
-const th = { padding: '12px 16px', textAlign: 'left' as const, fontWeight: 700, color: 'var(--ink-soft)', fontSize: 11.5 };
-const td = { padding: '12px 16px' };
 
 /** Clients are investors whose application has been approved. */
 export default function AdminClientsPage() {
@@ -39,61 +45,55 @@ export default function AdminClientsPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800 }}>All Clients</h1>
-        <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 4 }}>
+      <PageHeader title="All Clients" subtitle={<>
           Verified investors{data ? ` · ${data.totalElements} total` : ''}
-        </p>
-      </div>
-      <div style={{ marginBottom: 16 }}>
-        <div className="search-box" style={{ maxWidth: 360 }}>
-          <SearchIcon />
-          <input placeholder="Search name, NIC, reference, mobile..." value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search clients" />
-        </div>
-      </div>
+        </>} />
+      <Field
+        type="search"
+        icon={<SearchIcon />}
+        placeholder="Search name, NIC, reference, mobile..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        htmlInput={{ 'aria-label': 'Search clients' }}
+        sx={{ maxWidth: { sm: 360 }, mb: 2 }}
+      />
       <ErrorBox>{error}</ErrorBox>
-      <div className="glass-card admin-table-wrap">
+      <TableContainer component={Paper} variant="glass" className="admin-table-wrap">
         {!rows ? (!error && <Loading />) : rows.length === 0 ? <EmptyState>No verified clients found.</EmptyState> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--line)' }}>
-                {['Client', 'Reference', 'Invested', 'Balance', 'Officer', 'Approved', ''].map(h => <th key={h} style={th}>{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHead>
+              <TableRow>
+                {['Client', 'Reference', 'Invested', 'Balance', 'Officer', 'Approved', ''].map(h => <TableCell key={h}>{h || <span className="sr-only">Actions</span>}</TableCell>)}
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {rows.map(c => (
-                <tr key={c.id} style={{ borderBottom: '1px solid var(--line)' }}>
-                  <td data-label="Client" style={td}>
+                <TableRow key={c.id}>
+                  <TableCell data-label="Client">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div className="avatar" style={{ width: 32, height: 32, fontSize: 11 }}>{getInitials(c.fullName)}</div>
+                      <UserAvatar size={32} sx={{ fontSize: 11 }}>{getInitials(c.fullName)}</UserAvatar>
                       <div>
                         <div className="clamp-2" title={c.fullName} style={{ fontWeight: 700 }}>{c.fullName}</div>
-                        <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>{c.mobileNumber}</div>
+                        <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{c.mobileNumber}</div>
                       </div>
                     </div>
-                  </td>
-                  <td data-label="Reference" style={{ ...td, color: 'var(--ink-soft)' }}>{c.referenceNumber}</td>
-                  <td data-label="Invested" style={{ ...td, fontWeight: 700 }}>{money(c.investment?.totalAmount)}</td>
-                  <td data-label="Balance" style={{ ...td, color: Number(c.investment?.balanceRemaining || 0) > 0 ? 'var(--orange-600)' : 'var(--ink-soft)', fontWeight: 700 }}>{money(c.investment?.balanceRemaining)}</td>
-                  <td data-label="Officer" style={{ ...td, color: 'var(--ink-soft)' }}>{c.officer ? `${c.officer.firstName} ${c.officer.lastName}` : '-'}</td>
-                  <td data-label="Approved" style={{ ...td, color: 'var(--ink-soft)' }}>{formatDate(c.approvedAt)}</td>
-                  <td data-label="" style={td}>
-                    <Link href={`/admin/applications/${c.id}`} style={{ fontSize: 12, fontWeight: 700, color: 'var(--green-700)', textDecoration: 'none' }}>View</Link>
-                  </td>
-                </tr>
+                  </TableCell>
+                  <TableCell data-label="Reference" sx={{ color: 'var(--ink-soft)' }}>{c.referenceNumber}</TableCell>
+                  <TableCell data-label="Invested" sx={{ fontWeight: 700 }}>{money(c.investment?.totalAmount)}</TableCell>
+                  <TableCell data-label="Balance" sx={{ color: Number(c.investment?.balanceRemaining || 0) > 0 ? 'var(--orange-600)' : 'var(--ink-soft)', fontWeight: 700 }}>{money(c.investment?.balanceRemaining)}</TableCell>
+                  <TableCell data-label="Officer" sx={{ color: 'var(--ink-soft)' }}>{c.officer ? `${c.officer.firstName} ${c.officer.lastName}` : '-'}</TableCell>
+                  <TableCell data-label="Approved" sx={{ color: 'var(--ink-soft)' }}>{formatDate(c.approvedAt)}</TableCell>
+                  <TableCell data-label="">
+                    <Button variant="text" size="small" component={Link} href={`/admin/applications/${c.id}`} aria-label={`View ${c.fullName}`}>View</Button>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
-      </div>
+      </TableContainer>
 
-      {data && data.totalPages > 1 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 14, fontSize: 12.5, color: 'var(--ink-soft)' }}>
-          <span>Page {pageNumber + 1} of {data.totalPages}</span>
-          <button className="btn-outline" style={{ width: 'auto', padding: '8px 14px' }} disabled={pageNumber === 0} onClick={() => setPageNumber(p => p - 1)}>Previous</button>
-          <button className="btn-outline" style={{ width: 'auto', padding: '8px 14px' }} disabled={pageNumber + 1 >= data.totalPages} onClick={() => setPageNumber(p => p + 1)}>Next</button>
-        </div>
-      )}
+      {data && <Pager page={pageNumber} totalPages={data.totalPages} onChange={setPageNumber} />}
     </div>
   );
 }

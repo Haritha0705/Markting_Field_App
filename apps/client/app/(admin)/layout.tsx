@@ -2,11 +2,20 @@
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
+import Box from '@mui/material/Box';
+import Drawer from '@mui/material/Drawer';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Tooltip from '@mui/material/Tooltip';
 import {
-  HomeIcon, UsersIcon, FileIcon, SettingsIcon, LogoutIcon, MenuIcon, UserIcon, PercentIcon,
+  HomeIcon, UsersIcon, FileIcon, SettingsIcon, LogoutIcon, MenuIcon, UserIcon, PercentIcon, ClockIcon,
 } from '@/components/icons';
 import { useAuth } from '@/lib/auth-context';
 import { BrandLogo } from '@/components/brand-logo';
+import { UserAvatar } from '@/components/ui';
 
 const sidebarItems = [
   { href: '/admin/dashboard', icon: HomeIcon, label: 'Dashboard' },
@@ -14,8 +23,11 @@ const sidebarItems = [
   { href: '/admin/quotations', icon: PercentIcon, label: 'Quotations' },
   { href: '/admin/clients', icon: UsersIcon, label: 'Clients' },
   { href: '/admin/officers', icon: UserIcon, label: 'Officers' },
+  { href: '/admin/audit-logs', icon: ClockIcon, label: 'Audit Logs' },
   { href: '/admin/settings', icon: SettingsIcon, label: 'Settings' },
 ];
+
+const DRAWER_WIDTH = { md: 220, lg: 260 };
 
 // Route hooks below need a Suspense boundary for prerendering (cacheComponents)
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -45,67 +57,85 @@ function AdminShell({ children }: { children: React.ReactNode }) {
   // shows before the redirect but Next can still validate the segment
   if (!ready || !isAdmin) return <div hidden>{children}</div>;
 
+  const sidebar = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', py: 2.5 }}>
+      {/* Logo */}
+      <Box sx={{ px: 2.5, pt: 0.75, pb: 2.75, display: 'flex', alignItems: 'center', gap: 1.25 }}>
+        <BrandLogo size={36} radius={11} />
+        <Box sx={{ flex: 1 }}>
+          <Box sx={{ fontSize: 15, fontWeight: 800 }}>PGG Admin</Box>
+          <Box sx={{ fontSize: 10, color: 'var(--ink-faint)', fontWeight: 600 }}>Head Office</Box>
+        </Box>
+      </Box>
+
+      {/* Nav Items */}
+      <List component="nav" aria-label="Admin" sx={{ flex: 1, px: 1.25, py: 0 }}>
+        {sidebarItems.map(item => {
+          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <ListItemButton
+              key={item.href}
+              component={Link}
+              href={item.href}
+              selected={isActive}
+              aria-current={isActive ? 'page' : undefined}
+              sx={{
+                gap: 1.5, px: 1.75, py: 1.375, mb: 0.375, borderRadius: '12px',
+                color: 'var(--ink-soft)', transition: 'background .2s ease, color .2s ease',
+                '&.Mui-selected, &.Mui-selected:hover': { background: 'rgba(47,210,122,.14)', color: 'var(--green-700)' },
+              }}
+            >
+              <ListItemIcon sx={{ minWidth: 0, color: 'inherit' }}><item.icon size={18} /></ListItemIcon>
+              <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontSize: 13.5, fontWeight: 700 } } }} sx={{ my: 0 }} />
+            </ListItemButton>
+          );
+        })}
+      </List>
+
+      {/* User */}
+      <Box sx={{ p: 1.75, borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 1.25 }}>
+        <UserAvatar size={34} sx={{ fontSize: 12 }}>{user?.firstName?.[0] || 'A'}</UserAvatar>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {user?.firstName || 'Admin'} {user?.lastName || ''}
+          </Box>
+          <Box sx={{ fontSize: 10.5, color: 'var(--ink-faint)' }}>{user?.role === 'superAdmin' ? 'Super Administrator' : 'Administrator'}</Box>
+        </Box>
+        <Tooltip title="Log out">
+          <IconButton size="small" onClick={handleLogout} aria-label="Log out"><LogoutIcon size={14} /></IconButton>
+        </Tooltip>
+      </Box>
+    </Box>
+  );
+
+  const paperSx = { width: { xs: 260, ...DRAWER_WIDTH }, borderRight: '1px solid var(--edge)' };
+
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
-      {/* Sidebar */}
-      <aside className={`admin-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
-        {/* Logo */}
-        <div style={{ padding: '6px 20px 22px', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <BrandLogo size={36} radius={11} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 800 }}>PGG Admin</div>
-            <div style={{ fontSize: 10, color: 'var(--ink-faint)', fontWeight: 600 }}>Head Office</div>
-          </div>
-        </div>
-
-        {/* Nav Items */}
-        <nav style={{ flex: 1, padding: '0 10px' }}>
-          {sidebarItems.map(item => {
-            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link key={item.href} href={item.href} aria-current={isActive ? 'page' : undefined} style={{
-                display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px',
-                borderRadius: 12, marginBottom: 3,
-                background: isActive ? 'rgba(47,210,122,.14)' : 'transparent',
-                color: isActive ? 'var(--green-700)' : 'var(--ink-soft)',
-                textDecoration: 'none', fontSize: 13.5, fontWeight: 700,
-                transition: 'background .2s ease, color .2s ease',
-              }}>
-                <item.icon size={18} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* User */}
-        <div style={{ padding: '14px 14px', borderTop: '1px solid var(--line)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="avatar" style={{ width: 34, height: 34, fontSize: 12 }}>
-              {user?.firstName?.[0] || 'A'}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {user?.firstName || 'Admin'} {user?.lastName || ''}
-              </div>
-              <div style={{ fontSize: 10.5, color: 'var(--ink-faint)' }}>{user?.role === 'superAdmin' ? 'Super Administrator' : 'Administrator'}</div>
-            </div>
-            <button className="icon-btn" style={{ width: 30, height: 30 }} onClick={handleLogout} aria-label="Log out">
-              <LogoutIcon size={14} />
-            </button>
-          </div>
-        </div>
-      </aside>
+    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+      {/* Sidebar: permanent on laptops/desktops, slide-in drawer on phones/tablets */}
+      <Box component="aside" sx={{ width: DRAWER_WIDTH, flexShrink: 0, display: { xs: 'none', md: 'block' } }}>
+        <Drawer variant="permanent" open slotProps={{ paper: { sx: paperSx } }}>{sidebar}</Drawer>
+      </Box>
+      <Drawer
+        variant="temporary"
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        sx={{ display: { xs: 'block', md: 'none' } }}
+        slotProps={{ paper: { sx: { ...paperSx, maxWidth: '85vw' } } }}
+      >
+        {sidebar}
+      </Drawer>
 
       {/* Main Content */}
-      <main className="admin-content" style={{ background: 'var(--bg)', flex: 1, minWidth: 0 }}>
+      <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: 2, md: 2.5, lg: 3, xl: '32px 40px' } }}>
         {/* Mobile header */}
-        <div className="admin-mobile-bar">
-          <button className="icon-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Menu" aria-expanded={mobileMenuOpen}><MenuIcon /></button>
-          <h1 style={{ fontSize: 18, fontWeight: 800 }}>PGG Admin</h1>
-        </div>
-        <div className="admin-page">{children}</div>
-      </main>
-    </div>
+        <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', gap: 1.5, mb: 2 }}>
+          <IconButton onClick={() => setMobileMenuOpen(true)} aria-label="Open menu" aria-expanded={mobileMenuOpen}><MenuIcon /></IconButton>
+          <BrandLogo size={30} radius={9} />
+          <Box component="span" sx={{ fontSize: 18, fontWeight: 800 }}>PGG Admin</Box>
+        </Box>
+        <Box sx={{ maxWidth: 1600, mx: 'auto' }}>{children}</Box>
+      </Box>
+    </Box>
   );
 }

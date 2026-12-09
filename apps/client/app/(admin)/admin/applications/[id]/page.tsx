@@ -6,8 +6,15 @@ import { applicationsApi, fileUrl } from '@/lib/api';
 import { formatDate, money, statusBadge } from '@/lib/format';
 import { errorMessage, useToast } from '@/lib/toast';
 import type { Application } from '@/lib/types';
-import { EmptyState, ErrorBox, InfoRow, Loading } from '@/components/ui';
-import { ChevronLeftIcon, UserIcon, CardIcon, PhoneIcon, MailIcon, PinIcon, CheckCircleIcon, FileIcon, CalendarIcon } from '@/components/icons';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Paper from '@mui/material/Paper';
+import { BackButton, Badge, EmptyState, ErrorBox, Field, IconTile, InfoRow, InfoStrip, Loading } from '@/components/ui';
+import { UserIcon, CardIcon, PhoneIcon, MailIcon, PinIcon, CheckCircleIcon, FileIcon, CalendarIcon } from '@/components/icons';
 
 export default function AdminApplicationDetailPage() {
   return (
@@ -67,7 +74,7 @@ function ApplicationReview() {
   if (!app) {
     return (
       <div>
-        <button className="icon-btn" onClick={() => router.back()} aria-label="Back" style={{ marginBottom: 16 }}><ChevronLeftIcon /></button>
+        <Box sx={{ mb: 2 }}><BackButton onClick={() => router.back()} /></Box>
         {error ? <ErrorBox>{error}</ErrorBox> : <Loading />}
       </div>
     );
@@ -81,7 +88,7 @@ function ApplicationReview() {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-        <button className="icon-btn" onClick={() => router.back()} aria-label="Back" style={{ flexShrink: 0 }}><ChevronLeftIcon /></button>
+        <BackButton onClick={() => router.back()} />
         <div style={{ flex: '1 1 220px', minWidth: 0 }}>
           <h1 style={{ fontSize: 20, fontWeight: 800 }}>Application Review</h1>
           <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 2 }}>
@@ -89,34 +96,32 @@ function ApplicationReview() {
             {app.officer && ` · Officer ${app.officer.firstName} ${app.officer.lastName}`}
           </div>
         </div>
-        <span className={b.className}>{app.status === 'pending_approval' ? 'Pending Approval' : b.label}</span>
+        <Badge tone={b.tone} sx={{ alignSelf: 'center' }}>{app.status === 'pending_approval' ? 'Pending Approval' : b.label}</Badge>
       </div>
 
       {app.status === 'rejected' && app.rejectionReason && <ErrorBox>Rejected: {app.rejectionReason}</ErrorBox>}
       {app.status === 'approved' && (
-        <div className="info-strip" style={{ marginBottom: 16 }}>
+        <InfoStrip>
           <span>Approved {formatDate(app.approvedAt)}{app.approvedBy ? ` by ${app.approvedBy.firstName} ${app.approvedBy.lastName}` : ''}</span>
-        </div>
+        </InfoStrip>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: 20, alignItems: 'start' }}>
         {/* Personal Info */}
-        <div className="glass-card" style={{ padding: 20 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Personal Information</h3>
+        <Paper variant="glass" sx={{ p: { xs: 2, md: 2.5 }, minWidth: 0 }}>
+          <h2 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Personal Information</h2>
           {[
             { icon: UserIcon, label: `Full Name · ${app.investorType}`, value: app.fullName },
             { icon: CardIcon, label: 'NIC / Passport', value: app.nicPassport },
             { icon: CalendarIcon, label: 'Date of Birth', value: app.dateOfBirth ? formatDate(app.dateOfBirth) : '' },
-            { icon: PhoneIcon, label: app.phoneVerified ? 'Mobile · OTP verified' : 'Mobile · not verified', value: app.mobileNumber },
-            { icon: MailIcon, label: 'Email', value: app.emailAddress },
+            { icon: PhoneIcon, label: 'Mobile', value: app.mobileNumber },
+            { icon: MailIcon, label: app.emailVerified ? 'Email · Verified' : 'Email · not verified', value: app.emailAddress },
             { icon: PinIcon, label: 'Address', value: app.residentialAddress },
           ].map(item => (
             <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--line)' }}>
-              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(47,210,122,.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--green-700)', flexShrink: 0 }}>
-                <item.icon size={14} />
-              </div>
+              <IconTile size={30} radius={8}><item.icon size={14} /></IconTile>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 10.5, color: 'var(--ink-faint)' }}>{item.label}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--ink-soft)' }}>{item.label}</div>
                 <div style={{ fontSize: 13, fontWeight: 700, marginTop: 1, overflowWrap: 'anywhere' }}>{item.value || '-'}</div>
               </div>
             </div>
@@ -124,11 +129,13 @@ function ApplicationReview() {
           <InfoRow label="Nationality" value={app.nationality === 'islam' ? 'Islam' : 'Sinhala'} />
           <InfoRow label="Occupation" value={app.occupation} />
           <InfoRow label="Branch" value={app.branch?.name || 'Head Office'} />
-        </div>
+          <InfoRow label="Officer Name" value={app.officerName || (app.officer ? `${app.officer.firstName} ${app.officer.lastName}` : '')} />
+          <InfoRow label="Regional Manager" value={app.regionalManagerName} />
+        </Paper>
 
         {/* Investment */}
-        <div className="glass-card" style={{ padding: 20 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Investment & Banking</h3>
+        <Paper variant="glass" sx={{ p: { xs: 2, md: 2.5 }, minWidth: 0 }}>
+          <h2 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Investment & Banking</h2>
           <InfoRow label="Asset Category" value={inv?.assetCategory} />
           <InfoRow label="Location" value={inv?.projectLocation} />
           <InfoRow label="Package / Plot" value={inv?.packagePlotSize} />
@@ -139,77 +146,89 @@ function ApplicationReview() {
           <InfoRow label="Bank" value={[app.bankingDetail?.bankName, app.bankingDetail?.branchName].filter(Boolean).join(' · ')} />
           <InfoRow label="Account Holder" value={app.bankingDetail?.accountHolderName} />
           <InfoRow label="Account" value={app.bankingDetail?.accountNumber} />
-        </div>
+        </Paper>
 
         {/* Nominees */}
-        <div className="glass-card" style={{ padding: 20 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Nominees</h3>
+        <Paper variant="glass" sx={{ p: { xs: 2, md: 2.5 }, minWidth: 0 }}>
+          <h2 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Nominees</h2>
           {!app.nominees?.length ? <EmptyState>No nominees.</EmptyState> : app.nominees.map((n) => (
-            <div key={n.id ?? n.nomineeNumber} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 0', borderBottom: '1px solid var(--line)' }}>
-              <div>
+            <div key={n.id ?? n.nomineeNumber} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '9px 0', borderBottom: '1px solid var(--line)' }}>
+              <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>{n.fullName}</div>
                 <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{[n.relationship, n.nicPassport, n.mobileNumber].filter(Boolean).join(' · ') || '-'}</div>
               </div>
-              <span className="badge badge-verified" style={{ alignSelf: 'center', whiteSpace: 'nowrap' }}>{Number(n.profitPercentage || 0)}%</span>
+              <Badge tone="verified" sx={{ alignSelf: 'center' }}>{Number(n.profitPercentage || 0)}%</Badge>
             </div>
           ))}
-        </div>
+        </Paper>
 
         {/* Documents */}
-        <div className="glass-card" style={{ padding: 20 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Documents & Signatures</h3>
+        <Paper variant="glass" sx={{ p: { xs: 2, md: 2.5 }, minWidth: 0 }}>
+          <h2 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Documents & Signatures</h2>
           {docs.map((d) => {
             const up = d.status === 'uploaded';
             const isOptional = optional.includes(d.documentType);
             return (
               <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-                <div style={{ width: 28, height: 28, borderRadius: 8, background: up ? 'rgba(47,210,122,.14)' : isOptional ? 'rgba(255,255,255,.06)' : 'var(--orange-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: up ? 'var(--green-700)' : isOptional ? 'var(--ink-faint)' : 'var(--orange-600)' }}>
+                <IconTile size={28} radius={8} bg={up ? 'rgba(47,210,122,.14)' : isOptional ? 'rgba(255,255,255,.06)' : 'var(--orange-tint)'} color={up ? 'var(--green-700)' : isOptional ? 'var(--ink-faint)' : 'var(--orange-600)'}>
                   {up ? <CheckCircleIcon size={14} /> : <FileIcon size={14} />}
-                </div>
-                <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{d.documentName}</span>
+                </IconTile>
+                <span style={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 0 }}>{d.documentName}</span>
                 {up && d.fileUrl ? (
-                  <a href={fileUrl(d.fileUrl)} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: 'var(--green-700)', fontWeight: 700, textDecoration: 'none' }}>View</a>
+                  <Button variant="text" size="small" component="a" href={fileUrl(d.fileUrl)} target="_blank" rel="noreferrer" aria-label={`View ${d.documentName}`}>View</Button>
                 ) : isOptional
-                  ? <span style={{ fontSize: 11, color: 'var(--ink-faint)', fontWeight: 600 }}>Not provided</span>
+                  ? <span style={{ fontSize: 11, color: 'var(--ink-soft)', fontWeight: 600 }}>Not provided</span>
                   : <span style={{ fontSize: 11, color: 'var(--orange-600)', fontWeight: 700 }}>Missing</span>}
               </div>
             );
           })}
-        </div>
+        </Paper>
 
         {/* Payments */}
-        <div className="glass-card" style={{ padding: 20 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Payments</h3>
+        <Paper variant="glass" sx={{ p: { xs: 2, md: 2.5 }, minWidth: 0 }}>
+          <h2 style={{ fontSize: 14, fontWeight: 800, marginBottom: 14 }}>Payments</h2>
           {!app.payments?.length ? <EmptyState>No additional payments recorded.</EmptyState> : app.payments.map((p) => (
             <InfoRow key={p.id} label={`${formatDate(p.paymentDate)} · ${p.paymentMethod || '-'}${p.receiptNumber ? ` · ${p.receiptNumber}` : ''}`} value={money(p.amount)} />
           ))}
-        </div>
+        </Paper>
       </div>
 
       {/* Actions */}
       {app.status === 'pending_approval' && (
         <>
-          <div style={{ marginTop: 24 }}><ErrorBox>{actionError}</ErrorBox></div>
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            <button className="btn-primary" style={{ maxWidth: 220 }} onClick={approve} disabled={!!busy}>
-              {busy === 'approve' ? <span className="spinner" /> : <><CheckCircleIcon size={17} /> Approve Application</>}
-            </button>
-            <button className="btn-outline" style={{ maxWidth: 220, color: 'var(--red-600)' }} onClick={() => setShowReject(!showReject)} disabled={!!busy}>
+          <Box sx={{ mt: 3 }}><ErrorBox>{showReject ? '' : actionError}</ErrorBox></Box>
+          <Box sx={{ display: 'flex', gap: 1.75, flexWrap: 'wrap', '& > *': { flex: { xs: '1 1 100%', sm: '0 0 auto' }, minWidth: { sm: 220 } } }}>
+            <Button variant="contained" onClick={approve} loading={busy === 'approve'} disabled={!!busy} startIcon={<CheckCircleIcon size={17} />}>
+              Approve Application
+            </Button>
+            <Button variant="outlined" color="error" onClick={() => { setActionError(''); setShowReject(true); }} disabled={!!busy}>
               Reject Application
-            </button>
-          </div>
+            </Button>
+          </Box>
 
-          {showReject && (
-            <div className="glass-card" style={{ padding: 18, marginTop: 14, maxWidth: 500 }}>
-              <label className="field-label" htmlFor="reject-reason">Rejection Reason</label>
-              <div className="field-input">
-                <textarea id="reject-reason" rows={3} placeholder="Tell the officer what to fix..." value={rejectionReason} onChange={e => setRejectionReason(e.target.value)} style={{ resize: 'vertical' }} />
-              </div>
-              <button className="btn-primary" style={{ marginTop: 12, background: 'var(--red-600)', boxShadow: '0 14px 28px -10px rgba(255,107,94,.4)' }} onClick={reject} disabled={!!busy}>
-                {busy === 'reject' ? <span className="spinner" /> : 'Confirm Rejection'}
-              </button>
-            </div>
-          )}
+          <Dialog open={showReject} onClose={() => !busy && setShowReject(false)} aria-labelledby="reject-title" fullWidth maxWidth="sm">
+            <Box component="form" onSubmit={(e: React.FormEvent) => { e.preventDefault(); reject(); }}>
+              <DialogTitle id="reject-title">Reject application</DialogTitle>
+              <DialogContent>
+                <ErrorBox>{actionError}</ErrorBox>
+                <Field
+                  id="reject-reason"
+                  label="Rejection Reason"
+                  required
+                  autoFocus
+                  multiline
+                  minRows={3}
+                  placeholder="Tell the officer what to fix..."
+                  value={rejectionReason}
+                  onChange={e => setRejectionReason(e.target.value)}
+                />
+              </DialogContent>
+              <DialogActions>
+                <Button variant="outlined" size="small" onClick={() => setShowReject(false)} disabled={!!busy}>Cancel</Button>
+                <Button variant="contained" color="error" size="small" type="submit" loading={busy === 'reject'}>Confirm Rejection</Button>
+              </DialogActions>
+            </Box>
+          </Dialog>
         </>
       )}
     </div>

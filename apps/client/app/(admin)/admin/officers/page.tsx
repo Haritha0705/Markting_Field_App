@@ -5,7 +5,14 @@ import { imageUrl, officersApi } from '@/lib/api';
 import { getInitials } from '@/lib/format';
 import { errorMessage, useToast } from '@/lib/toast';
 import type { OfficerOverview } from '@/lib/types';
-import { EmptyState, ErrorBox, Loading } from '@/components/ui';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Paper from '@mui/material/Paper';
+import { Badge, EmptyState, ErrorBox, Field, Loading, PageHeader, PasswordField, UserAvatar } from '@/components/ui';
 import { SearchIcon, CheckCircleIcon, UserIcon, MailIcon, LockIcon, PinIcon, PhoneIcon, CalendarIcon } from '@/components/icons';
 
 const emptyForm = { firstName: '', lastName: '', email: '', password: '', territory: '' };
@@ -134,151 +141,166 @@ export default function AdminOfficersPage() {
   };
 
   const editField = (key: keyof typeof emptyEdit, label: string, Icon: typeof UserIcon | null, type = 'text') => (
-    <div>
-      <label className="field-label" htmlFor={`edit-${key}`}>{label}</label>
-      <div className="field-input">
-        {Icon && <Icon />}
-        <input id={`edit-${key}`} type={type} value={edit[key]} onChange={e => setEdit({ ...edit, [key]: e.target.value })}
-          autoComplete="off" max={type === 'date' ? new Date().toISOString().slice(0, 10) : undefined} />
-      </div>
-    </div>
+    <Field
+      id={`edit-${key}`}
+      label={label}
+      required={label.endsWith('*')}
+      icon={Icon ? <Icon /> : undefined}
+      type={type}
+      value={edit[key]}
+      onChange={e => setEdit({ ...edit, [key]: e.target.value })}
+      autoComplete="off"
+      htmlInput={type === 'date' ? { max: new Date().toISOString().slice(0, 10) } : undefined}
+    />
   );
 
-  const field = (key: keyof typeof emptyForm, label: string, Icon: typeof UserIcon, type = 'text') => (
-    <div>
-      <label className="field-label" htmlFor={`officer-${key}`}>{label}</label>
-      <div className="field-input">
-        <Icon />
-        <input id={`officer-${key}`} type={type} value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} autoComplete={type === 'password' ? 'new-password' : 'off'} />
-      </div>
-    </div>
-  );
+  const field = (key: keyof typeof emptyForm, label: string, Icon: typeof UserIcon, type = 'text') => {
+    const Comp = type === 'password' ? PasswordField : Field;
+    return (
+      <Comp
+        id={`officer-${key}`}
+        label={label.replace(/ \*$/, '')}
+        required={label.endsWith('*')}
+        icon={<Icon />}
+        type={type === 'password' ? undefined : type}
+        value={form[key]}
+        onChange={e => setForm({ ...form, [key]: e.target.value })}
+        autoComplete={type === 'password' ? 'new-password' : 'off'}
+      />
+    );
+  };
+
+  const editing = officers?.find((o) => o.id === editId) ?? null;
+  const resetting = officers?.find((o) => o.id === resetId) ?? null;
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
-        <div>
-          <h1 style={{ fontSize: 24, fontWeight: 800 }}>Marketing Officers</h1>
-          <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginTop: 4 }}>Manage your field officers and their performance</p>
-        </div>
-        <button className="btn-primary" style={{ width: 'auto', padding: '10px 20px' }} onClick={() => setShowAdd(!showAdd)}>
-          {showAdd ? 'Close' : '+ Add Officer'}
-        </button>
-      </div>
+      <PageHeader
+        title="Marketing Officers"
+        subtitle="Manage your field officers and their performance"
+        action={<Button variant="contained" size="small" onClick={() => { setFormError(''); setShowAdd(true); }}>+ Add Officer</Button>}
+      />
 
-      {showAdd && (
-        <div className="glass-card" style={{ padding: 20, marginBottom: 20, maxWidth: 720 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>New Officer</h3>
-          <ErrorBox>{formError}</ErrorBox>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: 13 }}>
-            {field('firstName', 'First Name *', UserIcon)}
-            {field('lastName', 'Last Name *', UserIcon)}
-            {field('email', 'Email (login) *', MailIcon, 'email')}
-            {field('password', 'Temporary Password *', LockIcon, 'password')}
-            {field('territory', 'Territory', PinIcon)}
-          </div>
-          <button className="btn-primary" style={{ marginTop: 16, maxWidth: 220 }} onClick={addOfficer} disabled={saving}>
-            {saving ? <span className="spinner" /> : 'Create Officer'}
-          </button>
-        </div>
-      )}
-
-      <div style={{ marginBottom: 16 }}>
-        <div className="search-box" style={{ maxWidth: 360 }}>
-          <SearchIcon />
-          <input placeholder="Search name, email, territory..." value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search officers" />
-        </div>
-      </div>
+      <Field
+        type="search"
+        icon={<SearchIcon />}
+        placeholder="Search name, email, territory..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        htmlInput={{ 'aria-label': 'Search officers' }}
+        sx={{ maxWidth: { sm: 360 }, mb: 2 }}
+      />
 
       <ErrorBox>{error}</ErrorBox>
 
       {officers === null ? <Loading /> : officers.length === 0 ? (
-        !error && <div className="glass-card"><EmptyState>No officers found.</EmptyState></div>
+        !error && <Paper variant="glass"><EmptyState>No officers found.</EmptyState></Paper>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: 16 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: 2 }}>
           {officers.map((o, i) => (
-            <div key={o.id} className="glass-card stagger-item" style={{ padding: 20, animationDelay: `${Math.min(i, 10) * 0.07}s`, opacity: o.isActive ? 1 : 0.75 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-                <div className="avatar" style={{ width: 44, height: 44, fontSize: 14, overflow: 'hidden' }}>
-                  {o.imgUrl
-                    ? <img src={imageUrl(o.imgUrl, 'c_fill,g_face,w_120,h_120')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : getInitials(`${o.firstName} ${o.lastName}`)}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Paper variant="glass" key={o.id} className="stagger-item" style={{ animationDelay: `${Math.min(i, 10) * 0.07}s` }} sx={{ p: 2.5, minWidth: 0 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.75, opacity: o.isActive ? 1 : 0.75 }}>
+                <UserAvatar size={44} src={o.imgUrl ? imageUrl(o.imgUrl, 'c_fill,g_face,w_120,h_120') : undefined} sx={{ fontSize: 14 }}>
+                  {getInitials(`${o.firstName} ${o.lastName}`)}
+                </UserAvatar>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     <span className="clamp-2" style={{ fontSize: 14.5, fontWeight: 700 }}>{o.firstName} {o.lastName}</span>
                     {o.isActive && <span style={{ display: 'flex', flexShrink: 0, color: 'var(--green-700)' }}><CheckCircleIcon size={14} /></span>}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.email}</div>
-                </div>
-                <span className={`badge ${o.isActive ? 'badge-verified' : 'badge-rejected'}`}>{o.isActive ? 'Active' : 'Inactive'}</span>
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: o.phone ? 4 : 12 }}>Territory: <strong style={{ color: 'var(--ink)' }}>{o.territory || '-'}</strong></div>
-              {o.phone && <div style={{ fontSize: 12, color: 'var(--ink-soft)', marginBottom: 12 }}>Mobile: <strong style={{ color: 'var(--ink)' }}>{o.phone}</strong></div>}
-              <div style={{ display: 'flex', gap: 2, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+                  </Box>
+                  <Box sx={{ fontSize: 12, color: 'var(--ink-soft)', mt: 0.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={o.email}>{o.email}</Box>
+                </Box>
+                <Badge tone={o.isActive ? 'verified' : 'rejected'}>{o.isActive ? 'Active' : 'Inactive'}</Badge>
+              </Box>
+              <Box sx={{ fontSize: 12, color: 'var(--ink-soft)', mb: o.phone ? 0.5 : 1.5 }}>Territory: <strong style={{ color: 'var(--ink)' }}>{o.territory || '-'}</strong></Box>
+              {o.phone && <Box sx={{ fontSize: 12, color: 'var(--ink-soft)', mb: 1.5 }}>Mobile: <strong style={{ color: 'var(--ink)' }}>{o.phone}</strong></Box>}
+              <Box sx={{ display: 'flex', gap: 0.25, borderTop: '1px solid var(--line)', pt: 1.5 }}>
                 {[
                   { label: 'Total', value: o.stats.total },
                   { label: 'Verified', value: o.stats.verified },
                   { label: 'Pending', value: o.stats.pending },
                   { label: 'Drafts', value: o.stats.drafts },
                 ].map(s => (
-                  <div key={s.label} style={{ flex: 1, textAlign: 'center' }}>
-                    <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--green-700)' }}>{s.value}</div>
-                    <div style={{ fontSize: 10.5, color: 'var(--ink-faint)', fontWeight: 700, marginTop: 2 }}>{s.label}</div>
-                  </div>
+                  <Box key={s.label} sx={{ flex: 1, textAlign: 'center' }}>
+                    <Box sx={{ fontSize: 17, fontWeight: 800, color: 'var(--green-700)' }}>{s.value}</Box>
+                    <Box sx={{ fontSize: 10.5, color: 'var(--ink-soft)', fontWeight: 700, mt: 0.25 }}>{s.label}</Box>
+                  </Box>
                 ))}
-              </div>
+              </Box>
 
-              {editId === o.id ? (
-                <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <ErrorBox>{editError}</ErrorBox>
-                  {editField('firstName', 'First Name *', UserIcon)}
-                  {editField('lastName', 'Last Name *', UserIcon)}
-                  {editField('email', 'Email (login) *', MailIcon, 'email')}
-                  {editField('phone', 'Mobile Number', PhoneIcon, 'tel')}
-                  {editField('territory', 'Territory', PinIcon)}
-                  {editField('dob', 'Date of Birth', CalendarIcon, 'date')}
-                  <div>
-                    <label className="field-label" htmlFor="edit-bio">Bio</label>
-                    <div className="field-input"><textarea id="edit-bio" rows={3} maxLength={300} value={edit.bio} onChange={e => setEdit({ ...edit, bio: e.target.value })} style={{ resize: 'vertical' }} /></div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="btn-outline" style={{ flex: 0.5, padding: '8px 12px' }} onClick={() => setEditId(null)} disabled={busyId === o.id}>Cancel</button>
-                    <button className="btn-primary" style={{ flex: 1, padding: '8px 12px' }} onClick={() => saveEdit(o)} disabled={busyId === o.id}>
-                      {busyId === o.id ? <span className="spinner" /> : 'Save Changes'}
-                    </button>
-                  </div>
-                </div>
-              ) : resetId === o.id ? (
-                <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div className="field-input"><LockIcon /><input type="password" autoComplete="new-password" placeholder="New password (min 8)" aria-label="New password" value={newPassword} onChange={e => setNewPassword(e.target.value)} /></div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="btn-outline" style={{ flex: 0.5, padding: '8px 12px' }} onClick={() => { setResetId(null); setNewPassword(''); }}>Cancel</button>
-                    <button className="btn-primary" style={{ flex: 1, padding: '8px 12px' }} onClick={() => resetPassword(o)} disabled={busyId === o.id}>
-                      {busyId === o.id ? <span className="spinner" /> : 'Set Password'}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', gap: 16, marginTop: 14 }}>
-                  <button onClick={() => startEdit(o)} disabled={busyId === o.id}
-                    style={{ fontSize: 12, fontWeight: 700, color: 'var(--green-700)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                    Edit
-                  </button>
-                  <button onClick={() => toggleActive(o)} disabled={busyId === o.id}
-                    style={{ fontSize: 12, fontWeight: 700, color: o.isActive ? 'var(--red-600)' : 'var(--green-700)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                    {o.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
-                  <button onClick={() => { setResetId(o.id); setNewPassword(''); }}
-                    style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-soft)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                    Reset Password
-                  </button>
-                </div>
-              )}
-            </div>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 1.5, ml: -0.75 }}>
+                <Button variant="text" size="small" onClick={() => startEdit(o)} disabled={busyId === o.id} aria-label={`Edit ${o.firstName} ${o.lastName}`}>Edit</Button>
+                <Button variant="text" size="small" color={o.isActive ? 'error' : 'primary'} onClick={() => toggleActive(o)} loading={busyId === o.id && editId !== o.id && resetId !== o.id}>
+                  {o.isActive ? 'Deactivate' : 'Activate'}
+                </Button>
+                <Button variant="text" size="small" color="inherit" onClick={() => { setEditId(null); setResetId(o.id); setNewPassword(''); }}>Reset Password</Button>
+              </Box>
+            </Paper>
           ))}
-        </div>
+        </Box>
       )}
+
+      {/* Add officer */}
+      <Dialog open={showAdd} onClose={() => !saving && setShowAdd(false)} aria-labelledby="add-officer-title" fullWidth maxWidth="sm">
+        <Box component="form" onSubmit={(e: React.FormEvent) => { e.preventDefault(); addOfficer(); }}>
+          <DialogTitle id="add-officer-title">New Officer</DialogTitle>
+          <DialogContent>
+            <ErrorBox>{formError}</ErrorBox>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))', gap: '13px' }}>
+              {field('firstName', 'First Name *', UserIcon)}
+              {field('lastName', 'Last Name *', UserIcon)}
+              {field('email', 'Email (login) *', MailIcon, 'email')}
+              {field('password', 'Temporary Password *', LockIcon, 'password')}
+              {field('territory', 'Territory', PinIcon)}
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button variant="outlined" size="small" onClick={() => setShowAdd(false)} disabled={saving}>Cancel</Button>
+            <Button variant="contained" size="small" type="submit" loading={saving}>Create Officer</Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
+
+      {/* Edit officer */}
+      <Dialog open={!!editing} onClose={() => !busyId && setEditId(null)} aria-labelledby="edit-officer-title" fullWidth maxWidth="sm">
+        {editing && (
+          <Box component="form" onSubmit={(e: React.FormEvent) => { e.preventDefault(); saveEdit(editing); }}>
+            <DialogTitle id="edit-officer-title">Edit {editing.firstName} {editing.lastName}</DialogTitle>
+            <DialogContent>
+              <ErrorBox>{editError}</ErrorBox>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))', gap: '13px' }}>
+                {editField('firstName', 'First Name *', UserIcon)}
+                {editField('lastName', 'Last Name *', UserIcon)}
+                {editField('email', 'Email (login) *', MailIcon, 'email')}
+                {editField('phone', 'Mobile Number', PhoneIcon, 'tel')}
+                {editField('territory', 'Territory', PinIcon)}
+                {editField('dob', 'Date of Birth', CalendarIcon, 'date')}
+              </Box>
+              <Field id="edit-bio" label="Bio" multiline minRows={3} htmlInput={{ maxLength: 300 }} value={edit.bio} onChange={e => setEdit({ ...edit, bio: e.target.value })} sx={{ mt: '13px' }} />
+            </DialogContent>
+            <DialogActions>
+              <Button variant="outlined" size="small" onClick={() => setEditId(null)} disabled={busyId === editing.id}>Cancel</Button>
+              <Button variant="contained" size="small" type="submit" loading={busyId === editing.id}>Save Changes</Button>
+            </DialogActions>
+          </Box>
+        )}
+      </Dialog>
+
+      {/* Reset password */}
+      <Dialog open={!!resetting} onClose={() => !busyId && (setResetId(null), setNewPassword(''))} aria-labelledby="reset-title" fullWidth maxWidth="xs">
+        {resetting && (
+          <Box component="form" onSubmit={(e: React.FormEvent) => { e.preventDefault(); resetPassword(resetting); }}>
+            <DialogTitle id="reset-title">Reset password for {resetting.firstName}</DialogTitle>
+            <DialogContent>
+              <PasswordField id="reset-password" label="New password" autoFocus icon={<LockIcon />} autoComplete="new-password" placeholder="At least 8 characters" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+            </DialogContent>
+            <DialogActions>
+              <Button variant="outlined" size="small" onClick={() => { setResetId(null); setNewPassword(''); }}>Cancel</Button>
+              <Button variant="contained" size="small" type="submit" loading={busyId === resetting.id}>Set Password</Button>
+            </DialogActions>
+          </Box>
+        )}
+      </Dialog>
     </div>
   );
 }

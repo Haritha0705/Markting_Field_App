@@ -3,6 +3,8 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -24,6 +26,8 @@ export class NomineeDto {
 
   @IsString()
   @IsOptional()
+  @ValidateIf((_, v) => v !== '' && v != null)
+  @Matches(/^\+?[0-9 ]{9,15}$/, { message: 'Enter a valid nominee mobile number' })
   mobileNumber?: string;
 
   @IsString()

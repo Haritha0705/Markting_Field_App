@@ -7,10 +7,14 @@ import { applicationsApi, fileUrl } from '@/lib/api';
 import { formatDate, getInitials, money, statusBadge, today } from '@/lib/format';
 import { errorMessage, useToast } from '@/lib/toast';
 import type { Application } from '@/lib/types';
-import { EmptyState, ErrorBox, InfoRow, Loading } from '@/components/ui';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import { Badge, EmptyState, ErrorBox, Field, IconTile, InfoRow, Loading, MobileHeader, PillTabs, Segmented, UserAvatar } from '@/components/ui';
 import {
-  ChevronLeftIcon, UserIcon, CardIcon, PinIcon, PhoneIcon, MailIcon,
-  CheckCircleIcon, FileIcon, CalendarIcon, EditIcon,
+  UserIcon, CardIcon, PinIcon, PhoneIcon, MailIcon,
+  CheckCircleIcon, FileIcon, CalendarIcon, EditIcon, TagIcon,
 } from '@/components/icons';
 
 const TABS = ['overview', 'investment', 'documents', 'payments'] as const;
@@ -69,11 +73,9 @@ function ClientDetail() {
   };
 
   const header = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px 6px' }}>
-      <button className="icon-btn" onClick={() => router.back()} aria-label="Back"><ChevronLeftIcon /></button>
-      <h1 style={{ fontSize: 18, fontWeight: 800, flex: 1 }}>Client Profile</h1>
-      {c && <span className={statusBadge(c.status).className}>{statusBadge(c.status).label}</span>}
-    </div>
+    <MobileHeader title="Client Profile" onBack={() => router.back()}>
+      {c && <Badge tone={statusBadge(c.status).tone}>{statusBadge(c.status).label}</Badge>}
+    </MobileHeader>
   );
 
   if (!c) {
@@ -102,11 +104,11 @@ function ClientDetail() {
       {/* Profile Card */}
       <div className="overview-card" style={{ margin: '14px 20px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div className="avatar" style={{ width: 52, height: 52, fontSize: 18, background: 'rgba(255,255,255,.2)' }}>
+          <UserAvatar size={52} sx={{ fontSize: 18, background: 'rgba(255,255,255,.2)', color: '#fff' }}>
             {getInitials(c.fullName)}
-          </div>
+          </UserAvatar>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 800 }}>{c.fullName}</div>
+            <div style={{ fontSize: 17, fontWeight: 800, overflowWrap: 'anywhere' }}>{c.fullName}</div>
             <div style={{ fontSize: 12, opacity: .85, marginTop: 2 }}>{c.referenceNumber}</div>
             {c.occupation && <div style={{ fontSize: 11, opacity: .7, marginTop: 2 }}>{c.occupation}</div>}
           </div>
@@ -125,66 +127,67 @@ function ClientDetail() {
 
       {editable && (
         <div style={{ padding: '14px 20px 0' }}>
-          <Link href={`/clients/new?id=${c.id}`} className="btn-primary" style={{ textDecoration: 'none' }}>
-            <EditIcon size={16} /> {c.status === 'rejected' ? 'Fix & Resubmit' : 'Continue Application'}
-          </Link>
+          <Button variant="contained" fullWidth component={Link} href={`/clients/new?id=${c.id}`} startIcon={<EditIcon size={16} />}>
+            {c.status === 'rejected' ? 'Fix & Resubmit' : 'Continue Application'}
+          </Button>
         </div>
       )}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 8, padding: '16px 20px 0', overflowX: 'auto' }}>
-        {TABS.map(t => (
-          <button key={t} className={`tab ${activeTab === t ? 'active' : ''}`} onClick={() => setActiveTab(t)}>
-            {t.charAt(0).toUpperCase() + t.slice(1)}
-          </button>
-        ))}
-      </div>
+      <PillTabs
+        label="Client details"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={TABS.map(t => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))}
+        sx={{ p: '16px 20px 0' }}
+      />
 
       {/* Content */}
       <div style={{ padding: '14px 20px 22px', flex: 1, overflowY: 'auto' }}>
         {activeTab === 'overview' && (
           <div>
-            <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 10 }}>Personal Information</h3>
-            <div className="glass-card" style={{ padding: 16 }}>
+            <h2 style={{ fontSize: 14, fontWeight: 800, marginBottom: 10 }}>Personal Information</h2>
+            <Paper variant="glass" sx={{ p: 2 }}>
               {[
                 { icon: UserIcon, label: 'Full Name', value: c.fullName },
                 { icon: CardIcon, label: 'NIC / Passport', value: c.nicPassport },
                 { icon: CalendarIcon, label: 'Date of Birth', value: c.dateOfBirth ? formatDate(c.dateOfBirth) : '' },
-                { icon: PhoneIcon, label: c.phoneVerified ? 'Mobile · Verified' : 'Mobile', value: c.mobileNumber },
-                { icon: MailIcon, label: 'Email', value: c.emailAddress },
+                { icon: PhoneIcon, label: 'Mobile', value: c.mobileNumber },
+                { icon: MailIcon, label: 'Email', value: c.emailAddress, badge: c.emailAddress ? (c.emailVerified ? <Badge tone="verified">Verified</Badge> : <Badge tone="pending">Not verified</Badge>) : null },
                 { icon: PinIcon, label: 'Address', value: c.residentialAddress },
-              ].map(item => (
+                { icon: UserIcon, label: 'Nationality', value: c.nationality === 'islam' ? 'Islam' : 'Sinhala' },
+                { icon: TagIcon, label: 'Branch', value: c.branch ? `${c.branch.name} (${c.branch.code})` : 'Head Office' },
+              ].map((item: { icon: typeof UserIcon; label: string; value?: string | null; badge?: React.ReactNode }) => (
                 <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
-                  <div style={{ width: 32, height: 32, borderRadius: 9, background: 'rgba(47,210,122,.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--green-700)', flexShrink: 0 }}>
-                    <item.icon size={15} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 11, color: 'var(--ink-faint)', fontWeight: 600 }}>{item.label}</div>
+                  <IconTile size={32} radius={9}><item.icon size={15} /></IconTile>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 11, color: 'var(--ink-soft)', fontWeight: 600 }}>{item.label}</div>
                     <div style={{ fontSize: 13, fontWeight: 700, marginTop: 1, overflowWrap: 'anywhere' }}>{item.value || '-'}</div>
                   </div>
+                  {item.badge}
                 </div>
               ))}
-            </div>
+            </Paper>
 
-            <h3 style={{ fontSize: 14, fontWeight: 800, marginTop: 20, marginBottom: 10 }}>Nominees</h3>
+            <h2 style={{ fontSize: 14, fontWeight: 800, marginTop: 20, marginBottom: 10 }}>Nominees</h2>
             {!c.nominees?.length ? (
-              <div className="glass-card-md"><EmptyState>No nominees added.</EmptyState></div>
+              <Paper variant="glassMd"><EmptyState>No nominees added.</EmptyState></Paper>
             ) : c.nominees.map((n) => (
-              <div key={n.id ?? n.nomineeNumber} className="glass-card-md" style={{ padding: 14, marginBottom: 10 }}>
+              <Paper variant="glassMd" key={n.id ?? n.nomineeNumber} sx={{ p: 1.75, mb: 1.25 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ fontSize: 13.5, fontWeight: 700 }}>{n.fullName}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--ink-soft)', marginTop: 2 }}>{n.relationship || '-'}</div>
                   </div>
-                  <span className="badge badge-verified">{Number(n.profitPercentage || 0)}%</span>
+                  <Badge tone="verified">{Number(n.profitPercentage || 0)}%</Badge>
                 </div>
-              </div>
+              </Paper>
             ))}
           </div>
         )}
 
         {activeTab === 'investment' && (
-          <div className="glass-card" style={{ padding: 16 }}>
+          <Paper variant="glass" sx={{ p: 2 }}>
             {!inv ? <EmptyState>Investment details not entered yet.</EmptyState> : (
               <>
                 <InfoRow label="Asset Category" value={inv.assetCategory} />
@@ -198,23 +201,24 @@ function ClientDetail() {
               </>
             )}
 
-            <h3 style={{ fontSize: 14, fontWeight: 800, marginTop: 18, marginBottom: 10 }}>Banking Details</h3>
+            <h2 style={{ fontSize: 14, fontWeight: 800, marginTop: 18, marginBottom: 10 }}>Banking Details</h2>
             <InfoRow label="Bank" value={c.bankingDetail?.bankName} />
             <InfoRow label="Branch" value={c.bankingDetail?.branchName} />
             <InfoRow label="Account Holder" value={c.bankingDetail?.accountHolderName} />
             <InfoRow label="Account No" value={c.bankingDetail?.accountNumber} />
-          </div>
+          </Paper>
         )}
 
         {activeTab === 'documents' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {!(c.documents || []).length && <Paper variant="glassMd"><EmptyState>No documents yet.</EmptyState></Paper>}
             {(c.documents || []).map(d => {
               const up = d.status === 'uploaded';
               return (
-                <div key={d.id} className="doc-row">
-                  <div style={{ width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: up ? 'rgba(47,210,122,.14)' : 'rgba(255,255,255,.06)', color: up ? 'var(--green-700)' : 'var(--ink-faint)' }}>
+                <Paper variant="glassMd" key={d.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: '13px 14px' }}>
+                  <IconTile bg={up ? 'rgba(47,210,122,.14)' : 'rgba(255,255,255,.06)'} color={up ? 'var(--green-700)' : 'var(--ink-faint)'}>
                     {up ? <CheckCircleIcon size={16} /> : <FileIcon size={16} />}
-                  </div>
+                  </IconTile>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 700 }}>{d.documentName}</div>
                     <div style={{ fontSize: 11, color: up ? 'var(--green-700)' : 'var(--orange-600)', fontWeight: 600, marginTop: 2 }}>
@@ -222,9 +226,9 @@ function ClientDetail() {
                     </div>
                   </div>
                   {up && d.fileUrl && (
-                    <a href={fileUrl(d.fileUrl)} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 700, color: 'var(--green-700)', textDecoration: 'none' }}>View</a>
+                    <Button variant="text" component="a" href={fileUrl(d.fileUrl)} target="_blank" rel="noreferrer" aria-label={`View ${d.documentName}`}>View</Button>
                   )}
-                </div>
+                </Paper>
               );
             })}
           </div>
@@ -233,45 +237,32 @@ function ClientDetail() {
         {activeTab === 'payments' && (
           <div>
             {canPay && !showPay && (
-              <button className="btn-primary" style={{ marginBottom: 14 }} onClick={() => setShowPay(true)}>Record Payment</button>
+              <Button variant="contained" fullWidth sx={{ mb: 1.75 }} onClick={() => setShowPay(true)}>Record Payment</Button>
             )}
             {showPay && (
-              <div className="glass-card" style={{ padding: 16, marginBottom: 14 }}>
+              <Paper variant="glass" component="form" sx={{ p: 2, mb: 1.75 }} onSubmit={(e: React.FormEvent) => { e.preventDefault(); recordPayment(); }}>
                 <ErrorBox>{payError}</ErrorBox>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <div>
-                    <label className="field-label">Amount (Rs.) · Balance {money(inv?.balanceRemaining)}</label>
-                    <div className="field-input"><CardIcon /><input type="number" inputMode="decimal" value={payAmount} onChange={e => setPayAmount(e.target.value)} placeholder="100000" /></div>
-                  </div>
-                  <div>
-                    <label className="field-label">Payment Date</label>
-                    <div className="field-input"><CalendarIcon /><input type="date" value={payDate} max={today()} onChange={e => setPayDate(e.target.value)} /></div>
-                  </div>
-                  <div>
-                    <label className="field-label">Method</label>
-                    <div className="segmented">
-                      {['Cash', 'Bank Transfer', 'Cheque'].map(m => (
-                        <button key={m} type="button" className={`seg-btn ${payMethod === m ? 'active' : ''}`} onClick={() => setPayMethod(m)}>{m}</button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="field-label">Receipt Number (Optional)</label>
-                    <div className="field-input"><input value={payReceipt} onChange={e => setPayReceipt(e.target.value)} placeholder="RCP-001" /></div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 10 }}>
-                    <button className="btn-outline" style={{ flex: 0.5 }} onClick={() => setShowPay(false)}>Cancel</button>
-                    <button className="btn-primary" style={{ flex: 1 }} onClick={recordPayment} disabled={paying}>
-                      {paying ? <span className="spinner" /> : 'Save Payment'}
-                    </button>
-                  </div>
-                </div>
-              </div>
+                <Stack sx={{ gap: 1.5 }}>
+                  <Field label={`Amount (Rs.) · Balance ${money(inv?.balanceRemaining)}`} icon={<CardIcon />} type="number" htmlInput={{ inputMode: 'decimal', min: 0 }} value={payAmount} onChange={e => setPayAmount(e.target.value)} placeholder="100000" />
+                  <Field label="Payment Date" icon={<CalendarIcon />} type="date" htmlInput={{ max: today() }} value={payDate} onChange={e => setPayDate(e.target.value)} />
+                  <Segmented label="Method" value={payMethod} onChange={setPayMethod} options={['Cash', 'Bank Transfer', 'Cheque'].map(m => ({ value: m, label: m }))} />
+                  <Field label="Receipt Number (Optional)" value={payReceipt} onChange={e => setPayReceipt(e.target.value)} placeholder="RCP-001" />
+                  <Box sx={{ display: 'flex', gap: 1.25 }}>
+                    <Button variant="outlined" sx={{ flex: 0.5 }} onClick={() => setShowPay(false)}>Cancel</Button>
+                    <Button variant="contained" type="submit" sx={{ flex: 1 }} loading={paying}>Save Payment</Button>
+                  </Box>
+                </Stack>
+              </Paper>
+            )}
+            {(c.status === 'draft' || c.status === 'rejected') && (
+              <Paper variant="glassMd" sx={{ p: 1.75, mb: 1.75, fontSize: 13, color: 'var(--ink-soft)' }}>
+                Payments can be recorded once the application is submitted.
+              </Paper>
             )}
             {!c.payments?.length ? (
-              <div className="glass-card-md"><EmptyState>No payments recorded yet.</EmptyState></div>
+              <Paper variant="glassMd"><EmptyState>No payments recorded yet.</EmptyState></Paper>
             ) : c.payments.map((p) => (
-              <div key={p.id} className="glass-card-md" style={{ padding: 14, marginBottom: 10 }}>
+              <Paper variant="glassMd" key={p.id} sx={{ p: 1.75, mb: 1.25 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
                     <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--green-700)' }}>{money(p.amount)}</div>
@@ -279,10 +270,10 @@ function ClientDetail() {
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{formatDate(p.paymentDate)}</div>
-                    {p.receiptNumber && <div style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 2 }}>{p.receiptNumber}</div>}
+                    {p.receiptNumber && <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginTop: 2 }}>{p.receiptNumber}</div>}
                   </div>
                 </div>
-              </div>
+              </Paper>
             ))}
           </div>
         )}
